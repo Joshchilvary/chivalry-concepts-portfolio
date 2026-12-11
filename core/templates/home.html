@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="hero">
+
+    <div class="hero-overlay"></div>
+
+    <div class="hero-content reveal">
+        <h1 class="hero-title fade-up">
+       I Design <span id="changing-text">Brands</span>
+       </h1>
+
+        <p class="hero-subtext fade-up delay-1"></br>
+            Branding. Identity. Creative Direction.
+        </p> </br></br>
+  
+        <a href="{% url 'works' %}" class="btn fade-up delay-2">View My Work</a>
+    </div>
+
+</section>
+
+<section class="projects">
+    <h2 class="section-title">Selected Works</h2>
+
+    <div class="project-grid ">
+
+        {% for project in featured_projects %}
+        <div class="project-item ">
+
+            <img src="{{ project.cover_image.url }}" alt="">
+
+            <div class="overlay">
+                <h3>{{ project.title }}</h3>
+                <p>{{ project.category }}</p>
+                <a href="{% url 'project_detail' project.id %}" class="view-btn">
+                    View Project
+                </a>
+            </div>
+
+        </div>
+        {% endfor %}
+
+    </div>
+
+    <div style="text-align:center; margin-top:40px;">
+        <a href="{% url 'works' %}" class="btn">
+            View All Works
+        </a>
+    </div>
+</section>
+
+<section class="about-preview">
+    <h2>About Me</h2>
+    <p>
+        I’m a creative designer focused on branding, digital design,
+        and building clean user experiences.
+    </p>
+
+    <a href="/about/" class="btn">More About Me</a>
+</section>
+
+<section class="cta">
+    <h2>Have a project in mind?</h2>
+    <p>Let’s create something amazing together.</p>
+
+    <a href="/about/#contact" class="btn">Contact Me</a>
+</section>
+
+
+{% endblock %}

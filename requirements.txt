@@ -1,0 +1,8 @@
+# Core runtime dependencies
+Django==5.2.13
+pillow==12.2.0
+
+# Pinned transitive dependencies (present in the current environment)
+asgiref==3.11.1
+sqlparse==0.5.5
+tzdata==2026.1

@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<section class="works-hero">
+    <h1 class="section-title">My Works</h1>
+
+    <!-- FILTER BUTTONS -->
+    <div class="filter-buttons">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="branding">Branding</button>
+        <button class="filter-btn" data-filter="flyers">Flyers</button>
+        <button class="filter-btn" data-filter="logo">Logo Design</button>
+        <button class="filter-btn" data-filter="mockup">Mockups</button>
+    </div>
+</section>
+
+<!-- PROJECT GRID -->
+<section class="projects">
+    <div class="project-grid">
+
+        {% for project in projects %}
+        <div class="project-item" data-category="{{ project.category|lower }}">
+
+            <img src="{{ project.cover_image.url }}" alt="">
+
+            <div class="overlay">
+                <h3>{{ project.title }}</h3>
+                <p>{{ project.category }}</p>
+                <a href="{% url 'project_detail' project.id %}" class="view-btn">View Project</a>
+            </div>
+
+        </div>
+        {% endfor %}
+
+    </div>
+</section>
+
+<!-- FILTER SCRIPT -->
+<script>
+const buttons = document.querySelectorAll(".filter-btn");
+const items = document.querySelectorAll(".project-item");
+
+buttons.forEach(btn => {
+    btn.addEventListener("click", () => {
+
+        buttons.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        const filter = btn.getAttribute("data-filter");
+
+        items.forEach(item => {
+            const category = item.getAttribute("data-category");
+
+            if (filter === "all" || category === filter) {
+                item.style.display = "block";
+            } else {
+                item.style.display = "none";
+            }
+        });
+    });
+});
+</script>
+
+{% endblock %}

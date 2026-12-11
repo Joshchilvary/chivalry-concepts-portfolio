@@ -1,0 +1,85 @@
+{% load static %}
+<!doctype html>
+<html>
+  <head>
+    <title>Portfolio</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  </head>
+  <body>
+    <nav class="navbar">
+      <ul class="nav-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/works">Work</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/about">Contact</a></li>
+      </ul>
+    </nav>
+
+    {% block content %}{% endblock %}
+
+    <script>
+      const words = ["Brands", "Logos", "Visuals"];
+      let i = 0;
+
+      setInterval(() => {
+        i = (i + 1) % words.length;
+        document.getElementById("changing-text").innerText = words[i];
+      }, 2000);
+    </script>
+
+    <script>
+      const elements = document.querySelectorAll(".fade-in");
+
+      window.addEventListener("scroll", () => {
+        elements.forEach((el) => {
+          const position = el.getBoundingClientRect().top;
+          if (position < window.innerHeight - 50) {
+            el.classList.add("show");
+          }
+        });
+      });
+    </script>
+
+    <script>
+      function revealOnLoad() {
+        const elements = document.querySelectorAll(".reveal");
+        elements.forEach((el, index) => {
+          setTimeout(() => {
+            el.classList.add("active");
+          }, index * 200);
+        });
+      }
+
+      window.addEventListener("load", revealOnLoad);
+    </script>
+
+    <script>
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("show");
+            }
+          });
+        },
+        { threshold: 0.2 },
+      );
+
+      document
+        .querySelectorAll(".fade-up, .fade-left, .fade-right")
+        .forEach((el) => {
+          observer.observe(el);
+        });
+    </script>
+
+    <footer class="footer">
+      <p>© 2026 Chivalry Concepts. All rights reserved.</p>
+
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/works/">Works</a>
+        <a href="/about/">About</a>
+      </div>
+    </footer>
+  </body>
+</html>
