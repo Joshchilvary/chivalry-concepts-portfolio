@@ -5,9 +5,9 @@ showcasing graphic design work. The project is being developed in controlled
 phases toward a professional creative and technical portfolio covering both
 **Graphic Design** and **Web Development**.
 
-This repository is currently at **Phase 0: Repository and Development
-Foundations**. Existing pages, copy, layout and visual styling are an early
-prototype and are intentionally left unchanged until later phases.
+This repository has completed **Phase 1: Data Model and Admin CMS**. Existing
+pages, copy, layout and visual styling remain an early prototype and are
+intentionally left unchanged until later phases.
 
 ## Overview
 
@@ -17,13 +17,31 @@ The application is a server-rendered Django site with:
 - A works listing of all projects.
 - A project detail page with a supporting image gallery.
 - An about page.
-- Django admin for managing projects. Full gallery management is planned for
-  Phase 1.
+- A Django admin CMS for managing disciplines, categories, tags, technologies,
+  projects, and gallery images.
 
 Project data is managed through the Django admin and stored locally (SQLite
-database and local media files) for this phase. The `ProjectImage` model exists
-and gallery images are displayed on project pages, but full gallery management
-through the Django admin is planned for Phase 1.
+database and local media files). Projects are classified by a required
+discipline and category, can have tags and technologies, and use a
+draft/published workflow for public visibility. Gallery images are managed
+inline with captions, alt text and display order.
+
+## Content Management (Phase 1)
+
+Phase 1 adds a Django admin CMS for the portfolio content:
+
+- **Disciplines** group work into areas such as Graphic Design and Web
+  Development.
+- **Categories** belong to a discipline and classify individual projects.
+- **Tags** and **technologies** provide optional cross-project metadata.
+- **Projects** include a title, slug, summary, description, cover image,
+  design process, optional live and GitHub links, featured flag and
+  draft/published status.
+- **Gallery images** are managed inline on each project with caption, alt text
+  and display order.
+
+Public pages only display projects with **Published** status; drafts return 404
+and are excluded from the homepage and works listing.
 
 ## Technologies
 

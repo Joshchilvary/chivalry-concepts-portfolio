@@ -26,10 +26,14 @@
 </section>
 {% endif %}
 
-{% if project.tools_used %}
+{% if project.technologies.all %}
 <section class="project-section">
-    <h2>Tools Used</h2>
-    <p>{{ project.tools_used }}</p>
+    <h2>Tools &amp; Technologies</h2>
+    <p>
+        {% for technology in project.technologies.all %}
+            {{ technology.name }}{% if not forloop.last %}, {% endif %}
+        {% endfor %}
+    </p>
 </section>
 {% endif %}
 
