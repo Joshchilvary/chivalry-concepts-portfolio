@@ -3,14 +3,25 @@
 
 <!-- HERO IMAGE -->
 <section class="project-hero">
-    <img src="{{ project.cover_image.url }}" alt="">
+    <img src="{{ project.cover_image.url }}" alt="{{ project.title }} cover image">
 </section>
 
 <!-- HEADER -->
 <section class="project-header">
     <h1>{{ project.title }}</h1>
-    <p class="category">{{ project.category }}</p>
+    <p class="category">
+        <a href="{% url 'discipline_detail' project.discipline.slug %}">{{ project.discipline }}</a>
+        &middot;
+        <a href="{% url 'category_detail' project.discipline.slug project.category.slug %}">{{ project.category }}</a>
+    </p>
 </section>
+
+{% if project.summary %}
+<section class="project-section">
+    <h2>Summary</h2>
+    <p>{{ project.summary }}</p>
+</section>
+{% endif %}
 
 <!-- DESCRIPTION -->
 <section class="project-section">
@@ -26,25 +37,61 @@
 </section>
 {% endif %}
 
-{% if project.technologies.all %}
+{% with technologies=project.technologies.all %}
+{% if technologies %}
 <section class="project-section">
     <h2>Tools &amp; Technologies</h2>
     <p>
-        {% for technology in project.technologies.all %}
+        {% for technology in technologies %}
             {{ technology.name }}{% if not forloop.last %}, {% endif %}
         {% endfor %}
     </p>
 </section>
 {% endif %}
+{% endwith %}
 
+{% with tags=project.tags.all %}
+{% if tags %}
+<section class="project-section">
+    <h2>Tags</h2>
+    <p>
+        {% for tag in tags %}
+            <a href="{% url 'tag_detail' tag.slug %}">{{ tag.name }}</a>{% if not forloop.last %}, {% endif %}
+        {% endfor %}
+    </p>
+</section>
+{% endif %}
+{% endwith %}
+
+{% if project.live_url or project.github_url %}
+<section class="project-section">
+    <h2>Links</h2>
+    <p class="project-links">
+        {% if project.live_url %}
+            <a href="{{ project.live_url }}" class="btn" target="_blank" rel="noopener noreferrer">Live Website</a>
+        {% endif %}
+        {% if project.github_url %}
+            <a href="{{ project.github_url }}" class="btn" target="_blank" rel="noopener noreferrer">GitHub</a>
+        {% endif %}
+    </p>
+</section>
+{% endif %}
+
+{% with images=project.images.all %}
+{% if images %}
 <!-- GALLERY -->
 <section class="project-showcase">
     <div class="container">
         <h2 class="section-title">Gallery</h2>
 
         <div class="gallery-grid">
-            {% for img in project.images.all %}
-               <img src="{{ img.image.url }}" alt="" class="lightbox-img">
+            {% for image in images %}
+            <figure class="gallery-item">
+                <img src="{{ image.image.url }}" alt="{{ image.alt_text|default:image.caption|default:project.title }}" class="lightbox-img">
+                {% if image.caption %}
+                <figcaption class="gallery-caption">{{ image.caption }}</figcaption>
+                {% endif %}
+            </figure>
             {% endfor %}
         </div>
     </div>
@@ -80,5 +127,7 @@ lightbox.onclick = (e) => {
     }
 };
 </script>
+{% endif %}
+{% endwith %}
 
 {% endblock %}

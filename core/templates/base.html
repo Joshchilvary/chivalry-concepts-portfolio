@@ -8,23 +8,27 @@
   <body>
     <nav class="navbar">
       <ul class="nav-links">
-        <li><a href="/">Home</a></li>
-        <li><a href="/works">Work</a></li>
-        <li><a href="/about">About</a></li>
-        <li><a href="/about">Contact</a></li>
+        <li><a href="{% url 'home' %}">Home</a></li>
+        <li><a href="{% url 'works' %}">Work</a></li>
+        <li><a href="{% url 'about' %}">About</a></li>
+        <li><a href="{% url 'about' %}#contact">Contact</a></li>
       </ul>
     </nav>
 
     {% block content %}{% endblock %}
 
     <script>
-      const words = ["Brands", "Logos", "Visuals"];
-      let i = 0;
+      const changingText = document.getElementById("changing-text");
 
-      setInterval(() => {
-        i = (i + 1) % words.length;
-        document.getElementById("changing-text").innerText = words[i];
-      }, 2000);
+      if (changingText) {
+        const words = ["Brands", "Logos", "Visuals"];
+        let i = 0;
+
+        setInterval(() => {
+          i = (i + 1) % words.length;
+          changingText.innerText = words[i];
+        }, 2000);
+      }
     </script>
 
     <script>
@@ -76,9 +80,10 @@
       <p>© 2026 Chivalry Concepts. All rights reserved.</p>
 
       <div class="footer-links">
-        <a href="/">Home</a>
-        <a href="/works/">Works</a>
-        <a href="/about/">About</a>
+        <a href="{% url 'home' %}">Home</a>
+        <a href="{% url 'works' %}">Works</a>
+        <a href="{% url 'about' %}">About</a>
+        <a href="{% url 'about' %}#contact">Contact</a>
       </div>
     </footer>
   </body>

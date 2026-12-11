@@ -276,6 +276,17 @@ a:hover {
   transform: scale(1.05);
 }
 
+.gallery-item {
+  margin: 0;
+}
+
+.gallery-caption {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: #bbb;
+  text-align: center;
+}
+
 /* =========================
    8. UTILITIES
 ========================= */
@@ -377,6 +388,145 @@ a {
 .filter-btn.active {
   background: #ff6a00;
   border-color: #ff6a00;
+}
+
+/* =========================
+   FILTER FORM
+========================= */
+.filter-bar {
+  max-width: 1100px;
+  margin: 30px auto 0;
+  padding: 0 20px;
+  text-align: left;
+}
+
+.filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.filter-form input[type="search"] {
+  min-width: 240px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 25px;
+  background: transparent;
+  color: #f5f5f5;
+  font: inherit;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #bbb;
+  font-size: 0.85rem;
+}
+
+.filter-field select {
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 25px;
+  background: #111;
+  color: #f5f5f5;
+  font: inherit;
+}
+
+.filter-clear {
+  align-self: center;
+  color: #ff8c42;
+}
+
+.filter-summary {
+  margin-top: 18px;
+  text-align: center;
+  color: #bbb;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-chips li {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 20px;
+  font-size: 0.85rem;
+}
+
+.filter-invalid {
+  border-color: #ff6a00;
+  color: #ff6a00;
+}
+
+.project-tags {
+  margin-top: 10px;
+  font-size: 0.85rem;
+}
+
+.project-tags a {
+  color: #ff8c42;
+}
+
+.empty-state {
+  padding: 60px 20px;
+  text-align: center;
+  color: #bbb;
+}
+
+/* =========================
+   PAGINATION
+========================= */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  max-width: 1100px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+
+.pagination-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pagination-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 40px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 25px;
+  color: #f5f5f5;
+  transition: 0.3s ease;
+}
+
+.pagination-link:hover,
+.pagination-link.is-current {
+  background: #ff6a00;
+  border-color: #ff6a00;
+}
+
+.pagination-link.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* =========================
@@ -862,4 +1012,31 @@ a {
   margin: 15px 0 25px;
   opacity: 0.7;
   line-height: 1.6;
+}
+
+/* =========================
+   RESPONSIVE NAV / FILTERS
+========================= */
+@media (max-width: 600px) {
+  .navbar {
+    top: 20px;
+  }
+
+  .nav-links {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 18px;
+    padding: 0 16px;
+  }
+
+  .filter-form input[type="search"],
+  .filter-field,
+  .filter-field select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .footer-links {
+    flex-wrap: wrap;
+  }
 }

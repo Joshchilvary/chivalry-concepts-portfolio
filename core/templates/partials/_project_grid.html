@@ -1,0 +1,44 @@
+<section class="projects">
+    {% if projects %}
+    <div class="project-grid">
+        {% for project in projects %}
+        <div class="project-item">
+            <img src="{{ project.cover_image.url }}" alt="{{ project.title }}">
+
+            <div class="overlay">
+                <h3>{{ project.title }}</h3>
+                <p>
+                    <a href="{% url 'discipline_detail' project.discipline.slug %}">{{ project.discipline }}</a>
+                    &middot;
+                    <a href="{% url 'category_detail' project.discipline.slug project.category.slug %}">{{ project.category }}</a>
+                </p>
+
+                {% with tags=project.tags.all %}
+                {% if tags %}
+                <p class="project-tags">
+                    {% for tag in tags %}
+                    <a href="{% url 'tag_detail' tag.slug %}">{{ tag.name }}</a>{% if not forloop.last %} &middot; {% endif %}
+                    {% endfor %}
+                </p>
+                {% endif %}
+                {% endwith %}
+
+                <a href="{% url 'project_detail' project.slug %}" class="view-btn">View Project</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        {% if invalid_filters %}
+        <p>No projects match the selected filters.</p>
+        {% elif search_query %}
+        <p>No projects match your search.</p>
+        {% elif has_active_filters %}
+        <p>No projects match the selected filters.</p>
+        {% else %}
+        <p>No published projects yet.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>

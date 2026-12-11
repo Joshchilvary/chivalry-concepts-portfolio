@@ -5,9 +5,10 @@ showcasing graphic design work. The project is being developed in controlled
 phases toward a professional creative and technical portfolio covering both
 **Graphic Design** and **Web Development**.
 
-This repository has completed **Phase 1: Data Model and Admin CMS**. Existing
-pages, copy, layout and visual styling remain an early prototype and are
-intentionally left unchanged until later phases.
+This repository has completed **Phase 1: Data Model and Admin CMS** and
+**Phase 2: Public Browsing**. Existing pages, copy, layout and visual styling
+remain an early prototype and are intentionally left unchanged until later
+phases.
 
 ## Overview
 
@@ -42,6 +43,23 @@ Phase 1 adds a Django admin CMS for the portfolio content:
 
 Public pages only display projects with **Published** status; drafts return 404
 and are excluded from the homepage and works listing.
+
+## Public Browsing (Phase 2)
+
+The public site supports browsing, searching and filtering the published work:
+
+- **Canonical project detail URLs** use the slug at `/works/<slug>/`. The old
+  numeric route `/project/<id>/` is preserved and permanently redirects (301)
+  to the canonical slug URL.
+- **Works listing and search** live at `/works/`. The search box matches project
+  title, summary, description, design process, tags and technologies.
+- **Taxonomy routes** provide focused listings at `/disciplines/<slug>/`,
+  `/disciplines/<discipline>/<category>/` and `/tags/<slug>/`.
+- **Combined filters** can be mixed on the works listing and taxonomy pages
+  using `q`, `discipline`, `category` and `tag` query parameters.
+- **Pagination** shows nine projects per page on every listing route. Page
+  navigation preserves the active search and filters, and invalid page values
+  fall back safely instead of erroring.
 
 ## Technologies
 

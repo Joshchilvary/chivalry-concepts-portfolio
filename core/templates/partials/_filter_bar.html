@@ -1,0 +1,70 @@
+<div class="filter-bar">
+    <form class="filter-form" method="get" action="{{ request.path }}">
+        <input type="search" name="q" value="{{ search_query }}" placeholder="Search projects" aria-label="Search projects">
+
+        {% if show_discipline_filter %}
+        <label class="filter-field">
+            <span>Discipline</span>
+            <select name="discipline">
+                <option value="">All disciplines</option>
+                {% for discipline in disciplines %}
+                <option value="{{ discipline.slug }}"{% if current_discipline.pk == discipline.pk %} selected{% endif %}>{{ discipline.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+
+        {% if show_category_filter %}
+        <label class="filter-field">
+            <span>Category</span>
+            <select name="category">
+                <option value="">All categories</option>
+                {% for category in categories %}
+                <option value="{{ category.slug }}"{% if current_category.pk == category.pk %} selected{% endif %}>{{ category.discipline }} &middot; {{ category.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+
+        {% if show_tag_filter %}
+        <label class="filter-field">
+            <span>Tag</span>
+            <select name="tag">
+                <option value="">All tags</option>
+                {% for tag in tags %}
+                <option value="{{ tag.slug }}"{% if current_tag.pk == tag.pk %} selected{% endif %}>{{ tag.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+
+        <button type="submit" class="filter-btn">Filter</button>
+        {% if has_active_filters %}
+        <a href="{% url 'works' %}" class="filter-clear">Clear filters</a>
+        {% endif %}
+    </form>
+
+    <div class="filter-summary">
+        <p>{{ result_count }} project{{ result_count|pluralize }}</p>
+
+        {% if has_active_filters %}
+        <ul class="filter-chips">
+            {% if search_query %}
+            <li>Search: {{ search_query }}</li>
+            {% endif %}
+            {% if current_discipline %}
+            <li>Discipline: {{ current_discipline.name }}</li>
+            {% endif %}
+            {% if current_category %}
+            <li>Category: {{ current_category.name }}</li>
+            {% endif %}
+            {% if current_tag %}
+            <li>Tag: {{ current_tag.name }}</li>
+            {% endif %}
+            {% for message in invalid_filters %}
+            <li class="filter-invalid">{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+</div>
