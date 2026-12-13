@@ -1,50 +1,55 @@
 # Chivalry Concepts Portfolio
 
-A Django portfolio site for **Chivalry Concepts**, a creative studio currently
-showcasing graphic design work. The project is being developed in controlled
-phases toward a professional creative and technical portfolio covering both
-**Graphic Design** and **Web Development**.
+A Django-powered portfolio for **Chivalry Concepts**, showcasing work in
+**Graphic Design** and **Web Development**. It combines public project pages
+with an admin-managed content system for maintaining portfolio work.
 
-This repository has completed **Phase 1: Data Model and Admin CMS** and
-**Phase 2: Public Browsing**. Existing pages, copy, layout and visual styling
-remain an early prototype and are intentionally left unchanged until later
-phases.
+The application is configured for local development and production deployment
+on Render, using Neon PostgreSQL for production data and Cloudinary for
+uploaded media. Deployment is not automatic: production environment variables
+and any required data and media migration must be configured separately.
 
 ## Overview
 
 The application is a server-rendered Django site with:
 
-- A homepage highlighting featured projects.
-- A works listing of all projects.
-- A project detail page with a supporting image gallery.
-- An about page.
-- A Django admin CMS for managing disciplines, categories, tags, technologies,
+- A homepage highlighting up to six published projects marked as featured.
+- A works listing, search and filters for published projects.
+- Project detail pages with image galleries, a lightbox, tags, technologies
+  and optional case-study details.
+- An about and contact page with an optional resume download.
+- A Django admin CMS for managing categories, project types, tags, technologies,
   projects, and gallery images.
 
-Project data is managed through the Django admin and stored locally (SQLite
-database and local media files). Projects are classified by a required
-discipline and category, can have tags and technologies, and use a
-draft/published workflow for public visibility. Gallery images are managed
-inline with captions, alt text and display order.
+Projects are classified by a required category and project type, can have tags
+and technologies, and use a draft/published workflow. The homepage only
+highlights published projects marked as featured; draft projects are not shown
+on public listings or detail pages. Gallery images are managed inline with
+captions, alt text and display order. Optional case-study fields include the
+challenge, role, solution, features, outcome, date, client and duration.
 
-## Content Management (Phase 1)
+In local development, data uses SQLite and uploaded media uses the filesystem.
+Production settings use the configured PostgreSQL database and Cloudinary.
 
-Phase 1 adds a Django admin CMS for the portfolio content:
+## Content Management
 
-- **Disciplines** group work into areas such as Graphic Design and Web
+- The Django Admin CMS manages portfolio content without editing templates.
+- **Categories** group work into areas such as Graphic Design and Web
   Development.
-- **Categories** belong to a discipline and classify individual projects.
+- **Project types** classify work within a category, such as Branding, Flyer
+  Design, Website, or Web Application.
 - **Tags** and **technologies** provide optional cross-project metadata.
 - **Projects** include a title, slug, summary, description, cover image,
-  design process, optional live and GitHub links, featured flag and
+  case-study content, optional live and GitHub links, a featured flag and
   draft/published status.
 - **Gallery images** are managed inline on each project with caption, alt text
   and display order.
 
 Public pages only display projects with **Published** status; drafts return 404
-and are excluded from the homepage and works listing.
+on project detail routes and are excluded from the homepage and works listing.
+The homepage selects featured projects from the published set.
 
-## Public Browsing (Phase 2)
+## Portfolio Browsing and Case Studies
 
 The public site supports browsing, searching and filtering the published work:
 
@@ -53,13 +58,16 @@ The public site supports browsing, searching and filtering the published work:
   to the canonical slug URL.
 - **Works listing and search** live at `/works/`. The search box matches project
   title, summary, description, design process, tags and technologies.
-- **Taxonomy routes** provide focused listings at `/disciplines/<slug>/`,
-  `/disciplines/<discipline>/<category>/` and `/tags/<slug>/`.
+- **Taxonomy routes** provide focused listings at `/categories/<slug>/`,
+  `/categories/<category>/<project-type>/` and `/tags/<slug>/`. Previous
+  taxonomy paths redirect to the new canonical routes.
 - **Combined filters** can be mixed on the works listing and taxonomy pages
-  using `q`, `discipline`, `category` and `tag` query parameters.
+  using `q`, `category`, `project_type` and `tag` query parameters.
 - **Pagination** shows nine projects per page on every listing route. Page
   navigation preserves the active search and filters, and invalid page values
   fall back safely instead of erroring.
+- **Project details** present the cover image, optional gallery/lightbox, tags,
+  technologies, links and any case-study fields supplied through the CMS.
 
 ## Technologies
 
@@ -67,6 +75,9 @@ The public site supports browsing, searching and filtering the published work:
 - **Django** 5.2.13
 - **Pillow** 12.2.0 (image handling for `ImageField`)
 - **SQLite** (local development database)
+- **PostgreSQL** (production database via Neon)
+- **Cloudinary** (production uploaded media)
+- **WhiteNoise** and **Gunicorn** (production static files and WSGI server)
 - **HTML / CSS / JavaScript** via Django templates and static files
 
 ## Repository Layout
@@ -146,7 +157,8 @@ Notes:
 
 ## Database Migrations
 
-The project uses SQLite (`db.sqlite3`). To apply migrations:
+Local development uses SQLite (`db.sqlite3`) by default. To apply migrations
+locally:
 
 ```powershell
 python manage.py migrate
@@ -191,5 +203,48 @@ python manage.py runserver        # Start the development server
 - **Static files** (CSS and bundled images) live in `core/static/`.
 - **Uploaded media** (project covers and gallery images) live in `media/` and are
   served by Django during local development.
-- Uploaded media and the local database are intentionally excluded from version
-  control for this phase.
+- In production, WhiteNoise serves collected static files and Cloudinary stores
+  uploaded media.
+- Uploaded media, the local database and collected static output are excluded
+  from version control. Moving existing records and media to production requires
+  a separate database and media migration; deploying the code does not transfer
+  those files or records.
+
+## Production Deployment (Render)
+
+The Render Blueprint in `render.yaml` configures a Python 3.11 web service. Its
+build command installs dependencies, collects static files and applies pending
+Django migrations; Gunicorn starts `portfolio.wsgi:application`. The blueprint
+does not create a database: configure the existing Neon PostgreSQL database.
+
+Render commands:
+
+```text
+Build: pip install -r requirements.txt && python manage.py collectstatic --no-input && python manage.py migrate --noinput
+Start: gunicorn portfolio.wsgi:application --bind 0.0.0.0:$PORT
+```
+
+Set these environment variables for the Render web service:
+
+| Variable | Required | Value |
+| --- | --- | --- |
+| `SECRET_KEY` | Yes | A unique Django secret. Render generates one from the Blueprint. |
+| `DEBUG` | Yes | `False`. |
+| `DATABASE_URL` | Yes | The connection string for the existing Neon database. Use its pooled connection string if advised by Neon; retain `sslmode=require`. |
+| `CLOUDINARY_URL` | Yes | `cloudinary://<api_key>:<api_secret>@<cloud_name>` using the Cloudinary account credentials. |
+| `ALLOWED_HOSTS` | Only for a custom domain | Comma-separated hostnames, without scheme. Render's service hostname is added automatically. |
+| `CSRF_TRUSTED_ORIGINS` | Only for a custom domain | Comma-separated complete origins, including `https://`. Render's service origin is added automatically. |
+
+Add custom domains to both `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` in the
+Render service's environment settings. Keep all real values in Render's
+environment configuration, never in `.env.example` or committed files. New uploads made
+through Django Admin are sent to Cloudinary. Existing local database records
+and uploaded media are not transferred by the deployment commands and must be
+migrated separately if they are needed in production.
+
+After committing and pushing the project to the intended GitHub repository,
+create a Render Web Service using the repository and `render.yaml`. Provide the
+existing Neon `DATABASE_URL` and Cloudinary `CLOUDINARY_URL` when prompted, then
+deploy. Create the Django admin superuser after the first deployment with
+Render's Shell (`python manage.py createsuperuser`) if no admin account already
+exists in Neon.

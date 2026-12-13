@@ -1,70 +1,140 @@
 {% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Chivalry Concepts | Creative &amp; Technology Studio{% endblock %}
+{% block meta_description %}Chivalry Concepts brings graphic design and web development together to create visual identities, campaign work, and digital experiences with clarity and care.{% endblock %}
+{% block body_class %}page-home{% endblock %}
 
 {% block content %}
-<section class="hero">
 
-    <div class="hero-overlay"></div>
+<!-- HERO -->
+<section class="home-hero" aria-label="Introduction">
+  <div class="home-hero-glow" aria-hidden="true"></div>
+  <div class="home-hero-orbit home-hero-orbit-one" aria-hidden="true"></div>
+  <div class="home-hero-orbit home-hero-orbit-two" aria-hidden="true"></div>
 
-    <div class="hero-content reveal">
-        <h1 class="hero-title fade-up">
-       I Design <span id="changing-text">Brands</span>
-       </h1>
-
-        <p class="hero-subtext fade-up delay-1"></br>
-            Branding. Identity. Creative Direction.
-        </p> </br></br>
-  
-        <a href="{% url 'works' %}" class="btn fade-up delay-2">View My Work</a>
+  <div class="home-hero-inner">
+    <div class="home-hero-copy">
+      <p class="section-kicker home-kicker fade-up">Chivalry Concepts</p>
+      <h1 class="home-hero-title fade-up delay-1">
+        <span class="home-hero-line">Distinctive identities.</span>
+        <span class="home-hero-line home-hero-line-accent">Thoughtful digital experiences.</span>
+      </h1>
+      <p class="home-hero-rotating fade-up delay-1" aria-label="Brand identities, creative campaigns, digital experiences, and web applications">
+        <span id="changing-text">Brand identities.</span>
+      </p>
+      <p class="home-hero-lead fade-up delay-2">
+        Chivalry Concepts creates visual identities and thoughtful digital experiences through graphic design and web development.
+      </p>
+      <div class="home-hero-actions fade-up delay-3">
+        <a href="{% url 'works' %}" class="btn">Explore our work</a>
+        <a href="{% url 'about' %}#contact" class="btn btn-outline">Get in touch</a>
+      </div>
+      <p class="home-hero-signature fade-up delay-3">
+        <span class="home-hero-signature-rule" aria-hidden="true"></span>
+        <span>Aondona Joshua <span class="home-hero-signature-role">— designer and developer behind the brand.</span></span>
+      </p>
     </div>
+  </div>
 
+  <a class="home-scroll-cue" href="#featured-work">
+    <span class="home-scroll-line" aria-hidden="true"></span>
+    <span class="home-scroll-text">Scroll</span>
+  </a>
 </section>
 
-<section class="projects">
-    <h2 class="section-title">Selected Works</h2>
+<!-- FEATURED WORK -->
+<section class="home-featured" id="featured-work" aria-labelledby="featured-heading">
+  <div class="home-section-head home-section-head-row">
+    <div>
+      <p class="section-kicker fade-up">Selected work</p>
+      <h2 class="section-title home-section-title fade-up delay-1" id="featured-heading">Selected projects.</h2>
+    </div>
+    <a class="home-section-link fade-up delay-2" href="{% url 'works' %}">
+      <span>View all work</span>
+      <svg class="discipline-link-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.5"/></svg>
+    </a>
+  </div>
 
-    <div class="project-grid ">
-
-        {% for project in featured_projects %}
-        <div class="project-item ">
-
-            <img src="{{ project.cover_image.url }}" alt="">
-
-            <div class="overlay">
-                <h3>{{ project.title }}</h3>
-                <p>{{ project.category }}</p>
-                <a href="{% url 'project_detail' project.slug %}" class="view-btn">
-                    View Project
-                </a>
-            </div>
-
+  <div class="home-project-grid">
+    {% for project in featured_projects %}
+    <article class="home-project-card float-soft fade-up">
+      <a class="home-project-media" href="{% url 'project_detail' project.slug %}">
+        <img src="{{ project.cover_image.url }}" alt="{{ project.title }} — {{ project.project_type }} by Chivalry Concepts" loading="lazy" decoding="async" style="object-position: {{ project.cover_image_position|default:'center' }};">
+        <div class="home-project-media-overlay" aria-hidden="true">
+          <span class="home-project-view">View project</span>
         </div>
-        {% endfor %}
+      </a>
+      <div class="home-project-meta">
+        <p class="home-project-type">{{ project.category.name }} <span class="meta-sep" aria-hidden="true">/</span> {{ project.project_type.name }}</p>
+        <h3 class="home-project-title"><a href="{% url 'project_detail' project.slug %}">{{ project.title }}</a></h3>
+      </div>
+    </article>
+    {% empty %}
+    <p class="home-empty-note">Selected projects will appear here soon.</p>
+    {% endfor %}
+  </div>
 
+  <div class="home-featured-footer fade-up">
+    <a href="{% url 'works' %}" class="btn btn-outline">View all work</a>
+  </div>
+</section>
+
+<!-- STUDIO / CREATOR INTRO -->
+<section class="home-studio" aria-labelledby="studio-heading">
+  <div class="home-studio-inner">
+    <div class="home-studio-content fade-right">
+      <p class="section-kicker">About the creator</p>
+      <h2 class="section-title home-section-title" id="studio-heading">Aondona Joshua.</h2>
+      <p class="home-studio-lead">Designer and developer behind Chivalry Concepts.</p>
+      <p class="home-studio-body">I work across graphic design and web development, creating clear identities and usable digital experiences.</p>
+      <div class="home-studio-actions">
+        <a href="{% url 'about' %}" class="btn">More about the studio</a>
+      </div>
     </div>
+  </div>
+</section>
 
-    <div style="text-align:center; margin-top:40px;">
-        <a href="{% url 'works' %}" class="btn">
-            View All Works
-        </a>
+<!-- CAPABILITIES -->
+<section class="home-capabilities" aria-labelledby="capabilities-heading">
+  <div class="home-section-head home-section-head-center">
+    <p class="section-kicker fade-up">Services</p>
+    <h2 class="section-title home-section-title fade-up delay-1" id="capabilities-heading">What I can create.</h2>
+  </div>
+
+  <div class="home-capabilities-grid">
+    <div class="home-capability fade-up">
+      <span class="home-capability-number">01</span>
+      <h3 class="home-capability-title">Brand Identity</h3>
+      <p class="home-capability-desc">Logos, visual systems, and brand direction that give a business a clear and memorable presence.</p>
     </div>
+    <div class="home-capability fade-up delay-1">
+      <span class="home-capability-number">02</span>
+      <h3 class="home-capability-title">Visual &amp; Campaign Design</h3>
+      <p class="home-capability-desc">Flyers, promotional artwork, and social visuals designed to communicate with impact.</p>
+    </div>
+    <div class="home-capability fade-up delay-2">
+      <span class="home-capability-number">03</span>
+      <h3 class="home-capability-title">Websites &amp; Digital Products</h3>
+      <p class="home-capability-desc">Responsive websites and web applications built to be useful, usable, and well-crafted.</p>
+    </div>
+  </div>
 </section>
 
-<section class="about-preview">
-    <h2>About Me</h2>
-    <p>
-        I’m a creative designer focused on branding, digital design,
-        and building clean user experiences.
-    </p>
-
-    <a href="{% url 'about' %}" class="btn">More About Me</a>
+<!-- CONTACT CTA -->
+<section class="home-cta" aria-labelledby="cta-heading">
+  <div class="home-cta-inner">
+    <p class="section-kicker fade-up">Let's work together</p>
+    <h2 class="home-cta-title fade-up delay-1" id="cta-heading">Have a project in mind?</h2>
+    <p class="home-cta-text fade-up delay-2">Bring the idea. Let's shape it into something clear, considered, and worth showing.</p>
+    <div class="home-cta-actions fade-up delay-3">
+      <a href="{% url 'about' %}#contact" class="btn">Get in touch</a>
+      <a href="https://wa.me/2349029668725" class="home-cta-link" target="_blank" rel="noopener noreferrer">
+        <span>Or message on WhatsApp</span>
+        <svg class="discipline-link-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.5"/></svg>
+      </a>
+    </div>
+  </div>
 </section>
-
-<section class="cta">
-    <h2>Have a project in mind?</h2>
-    <p>Let’s create something amazing together.</p>
-
-    <a href="{% url 'about' %}#contact" class="btn">Contact Me</a>
-</section>
-
 
 {% endblock %}

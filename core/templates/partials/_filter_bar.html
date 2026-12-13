@@ -2,25 +2,25 @@
     <form class="filter-form" method="get" action="{{ request.path }}">
         <input type="search" name="q" value="{{ search_query }}" placeholder="Search projects" aria-label="Search projects">
 
-        {% if show_discipline_filter %}
-        <label class="filter-field">
-            <span>Discipline</span>
-            <select name="discipline">
-                <option value="">All disciplines</option>
-                {% for discipline in disciplines %}
-                <option value="{{ discipline.slug }}"{% if current_discipline.pk == discipline.pk %} selected{% endif %}>{{ discipline.name }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        {% endif %}
-
         {% if show_category_filter %}
         <label class="filter-field">
             <span>Category</span>
             <select name="category">
                 <option value="">All categories</option>
                 {% for category in categories %}
-                <option value="{{ category.slug }}"{% if current_category.pk == category.pk %} selected{% endif %}>{{ category.discipline }} &middot; {{ category.name }}</option>
+                <option value="{{ category.slug }}"{% if current_category.pk == category.pk %} selected{% endif %}>{{ category.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+
+        {% if show_project_type_filter %}
+        <label class="filter-field">
+            <span>Project type</span>
+            <select name="project_type">
+                <option value="">All project types</option>
+                {% for project_type in project_types %}
+                <option value="{{ project_type.slug }}"{% if current_project_type.pk == project_type.pk %} selected{% endif %}>{{ project_type.category.name }} &middot; {{ project_type.name }}</option>
                 {% endfor %}
             </select>
         </label>
@@ -52,11 +52,11 @@
             {% if search_query %}
             <li>Search: {{ search_query }}</li>
             {% endif %}
-            {% if current_discipline %}
-            <li>Discipline: {{ current_discipline.name }}</li>
-            {% endif %}
             {% if current_category %}
             <li>Category: {{ current_category.name }}</li>
+            {% endif %}
+            {% if current_project_type %}
+            <li>Project type: {{ current_project_type.name }}</li>
             {% endif %}
             {% if current_tag %}
             <li>Tag: {{ current_tag.name }}</li>

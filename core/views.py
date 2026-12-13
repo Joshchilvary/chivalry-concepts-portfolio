@@ -1,8 +1,10 @@
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.http import FileResponse, Http404, HttpResponsePermanentRedirect
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
-from .models import Category, Discipline, Project, Tag
+from .models import Category, PortfolioProfile, Project, ProjectType, Tag
 
 PROJECTS_PER_PAGE = 9
 
@@ -10,19 +12,33 @@ PROJECTS_PER_PAGE = 9
 def home(request):
     featured_projects = Project.objects.filter(
         status=Project.Status.PUBLISHED, featured=True
-    ).select_related("discipline", "category")[:6]
+    ).select_related("category", "project_type")[:6]
     return render(request, "home.html", {"featured_projects": featured_projects})
 
 
 def project_detail(request, slug):
     project = get_object_or_404(
-        Project.objects.select_related("discipline", "category").prefetch_related(
+        Project.objects.select_related("category", "project_type").prefetch_related(
             "tags", "technologies", "images"
         ),
         slug=slug,
         status=Project.Status.PUBLISHED,
     )
-    return render(request, "project_detail.html", {"project": project})
+    related_projects = (
+        Project.objects.filter(
+            status=Project.Status.PUBLISHED,
+            category=project.category,
+        )
+        .exclude(pk=project.pk)
+        .select_related("category", "project_type")
+        .prefetch_related("tags")
+        .order_by("-featured", "-created_at", "-id")[:3]
+    )
+    return render(
+        request,
+        "project_detail.html",
+        {"project": project, "related_projects": related_projects},
+    )
 
 
 def project_detail_legacy(request, pk):
@@ -35,63 +51,76 @@ def project_detail_legacy(request, pk):
 def _published_projects():
     return (
         Project.objects.filter(status=Project.Status.PUBLISHED)
-        .select_related("discipline", "category")
+        .select_related("category", "project_type")
         .prefetch_related("tags")
         .order_by("-created_at", "-id")
     )
 
 
 def _filter_projects(
-    request, queryset, *, discipline=None, category=None, tag=None
+    request, queryset, *, category=None, project_type=None, tag=None
 ):
-    active_discipline = discipline
     active_category = category
-    active_tag = tag
+    active_project_type = project_type
     invalid_filters = []
 
-    if active_discipline is not None:
-        queryset = queryset.filter(discipline=active_discipline)
     if active_category is not None:
         queryset = queryset.filter(category=active_category)
-    if active_tag is not None:
-        queryset = queryset.filter(tags=active_tag)
+    if active_project_type is not None:
+        queryset = queryset.filter(project_type=active_project_type)
+    if tag is not None:
+        queryset = queryset.filter(tags=tag)
 
-    if active_discipline is None:
-        slug = request.GET.get("discipline", "").strip()
-        if slug:
-            resolved = Discipline.objects.filter(slug=slug).first()
-            if resolved is None:
-                invalid_filters.append(f"Unknown discipline: {slug}")
+    legacy_category_slug = request.GET.get("discipline", "").strip()
+    legacy_type_slug = (
+        request.GET.get("category", "").strip() if legacy_category_slug else ""
+    )
+    category_slug = legacy_category_slug or request.GET.get("category", "").strip()
+    project_type_slug = (
+        request.GET.get("project_type", "").strip() or legacy_type_slug
+    )
+
+    if active_category is None and category_slug:
+        resolved_category = Category.objects.filter(slug=category_slug).first()
+        if resolved_category is not None:
+            active_category = resolved_category
+            queryset = queryset.filter(category=resolved_category)
+        elif not legacy_category_slug and not project_type_slug:
+            # Older links used category=<type-slug> without a parent filter.
+            if ProjectType.objects.filter(slug=category_slug).exists():
+                project_type_slug = category_slug
             else:
-                active_discipline = resolved
-                queryset = queryset.filter(discipline=resolved)
+                invalid_filters.append(f"Unknown category: {category_slug}")
+        else:
+            invalid_filters.append(f"Unknown category: {category_slug}")
 
-    if active_category is None:
-        slug = request.GET.get("category", "").strip()
-        if slug:
-            categories = Category.objects.filter(slug=slug)
-            if active_discipline is not None:
-                categories = categories.filter(discipline=active_discipline)
-            resolved = categories.first()
-            if resolved is None:
-                invalid_filters.append(f"Unknown category: {slug}")
-            elif active_discipline is None and categories.count() > 1:
-                invalid_filters.append(
-                    f"Category filter requires a discipline: {slug}"
-                )
-            else:
-                active_category = resolved
-                queryset = queryset.filter(category=resolved)
+    if active_project_type is None and project_type_slug:
+        project_types = ProjectType.objects.filter(slug=project_type_slug)
+        if active_category is not None:
+            project_types = project_types.filter(category=active_category)
+        resolved_project_type = project_types.first()
+        if resolved_project_type is None:
+            invalid_filters.append(f"Unknown project type: {project_type_slug}")
+        elif active_category is None and project_types.count() > 1:
+            invalid_filters.append(
+                f"Project type filter requires a category: {project_type_slug}"
+            )
+        else:
+            active_project_type = resolved_project_type
+            if active_category is None:
+                active_category = resolved_project_type.category
+                queryset = queryset.filter(category=active_category)
+            queryset = queryset.filter(project_type=resolved_project_type)
 
-    if active_tag is None:
+    if tag is None:
         slug = request.GET.get("tag", "").strip()
         if slug:
-            resolved = Tag.objects.filter(slug=slug).first()
-            if resolved is None:
+            resolved_tag = Tag.objects.filter(slug=slug).first()
+            if resolved_tag is None:
                 invalid_filters.append(f"Unknown tag: {slug}")
             else:
-                active_tag = resolved
-                queryset = queryset.filter(tags=resolved)
+                tag = resolved_tag
+                queryset = queryset.filter(tags=resolved_tag)
 
     search_query = request.GET.get("q", "").strip()
     if search_query:
@@ -110,31 +139,31 @@ def _filter_projects(
         queryset = queryset.none()
 
     filters = {
-        "discipline": active_discipline,
         "category": active_category,
-        "tag": active_tag,
+        "project_type": active_project_type,
+        "tag": tag,
     }
     return queryset, filters, search_query, invalid_filters
 
 
 def _render_project_list(
-    request, *, page_title, discipline=None, category=None, tag=None
+    request, *, page_title, category=None, project_type=None, tag=None
 ):
     projects, filters, search_query, invalid_filters = _filter_projects(
         request,
         _published_projects(),
-        discipline=discipline,
         category=category,
+        project_type=project_type,
         tag=tag,
     )
 
     paginator = Paginator(projects, PROJECTS_PER_PAGE)
     page_obj = paginator.get_page(request.GET.get("page"))
 
-    disciplines = Discipline.objects.all()
-    categories = Category.objects.select_related("discipline")
-    if filters["discipline"] is not None:
-        categories = categories.filter(discipline=filters["discipline"])
+    categories = Category.objects.all()
+    project_types = ProjectType.objects.select_related("category")
+    if filters["category"] is not None:
+        project_types = project_types.filter(category=filters["category"])
     tags = Tag.objects.filter(
         projects__status=Project.Status.PUBLISHED
     ).distinct()
@@ -145,23 +174,23 @@ def _render_project_list(
         "paginator": paginator,
         "page_title": page_title,
         "search_query": search_query,
-        "current_discipline": filters["discipline"],
         "current_category": filters["category"],
+        "current_project_type": filters["project_type"],
         "current_tag": filters["tag"],
-        "disciplines": disciplines,
         "categories": categories,
+        "project_types": project_types,
         "tags": tags,
         "invalid_filters": invalid_filters,
         "result_count": paginator.count,
         "has_active_filters": bool(
             search_query
-            or filters["discipline"]
             or filters["category"]
+            or filters["project_type"]
             or filters["tag"]
             or invalid_filters
         ),
-        "show_discipline_filter": discipline is None,
         "show_category_filter": category is None,
+        "show_project_type_filter": project_type is None,
         "show_tag_filter": tag is None,
     }
     return render(request, "works.html", context)
@@ -171,23 +200,21 @@ def works(request):
     return _render_project_list(request, page_title="My Works")
 
 
-def discipline_detail(request, slug):
-    discipline = get_object_or_404(Discipline, slug=slug)
-    return _render_project_list(
-        request, page_title=discipline.name, discipline=discipline
-    )
+def category_detail(request, slug):
+    category = get_object_or_404(Category, slug=slug)
+    return _render_project_list(request, page_title=category.name, category=category)
 
 
-def category_detail(request, discipline_slug, category_slug):
-    discipline = get_object_or_404(Discipline, slug=discipline_slug)
-    category = get_object_or_404(
-        Category, discipline=discipline, slug=category_slug
+def project_type_detail(request, category_slug, slug):
+    category = get_object_or_404(Category, slug=category_slug)
+    project_type = get_object_or_404(
+        ProjectType, category=category, slug=slug
     )
     return _render_project_list(
         request,
-        page_title=category.name,
-        discipline=discipline,
+        page_title=project_type.name,
         category=category,
+        project_type=project_type,
     )
 
 
@@ -196,5 +223,56 @@ def tag_detail(request, slug):
     return _render_project_list(request, page_title=tag.name, tag=tag)
 
 
+def _permanent_taxonomy_redirect(request, route_name, **kwargs):
+    target = reverse(route_name, kwargs=kwargs)
+    query = request.GET.urlencode()
+    if query:
+        target = f"{target}?{query}"
+    return HttpResponsePermanentRedirect(target)
+
+
+def legacy_category_path(request, slug):
+    category = get_object_or_404(Category, slug=slug)
+    return _permanent_taxonomy_redirect(
+        request, "category_detail", slug=category.slug
+    )
+
+
+def legacy_project_type_path(request, category_slug, slug):
+    category = get_object_or_404(Category, slug=category_slug)
+    project_type = get_object_or_404(
+        ProjectType, category=category, slug=slug
+    )
+    return _permanent_taxonomy_redirect(
+        request,
+        "project_type_detail",
+        category_slug=category.slug,
+        slug=project_type.slug,
+    )
+
+
 def about(request):
-    return render(request, "about.html")
+    profile = PortfolioProfile.get_solo()
+    return render(
+        request,
+        "about.html",
+        {"profile": profile},
+    )
+
+
+def resume_download(request):
+    profile = PortfolioProfile.objects.filter(pk=1).exclude(resume="").first()
+    if profile is None:
+        raise Http404
+
+    try:
+        resume = profile.resume.open("rb")
+    except (FileNotFoundError, OSError):
+        raise Http404
+
+    return FileResponse(
+        resume,
+        as_attachment=True,
+        filename="Aondona-Joshua-Resume.pdf",
+        content_type="application/pdf",
+    )

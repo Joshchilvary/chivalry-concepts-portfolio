@@ -3,27 +3,15 @@
     <div class="project-grid">
         {% for project in projects %}
         <div class="project-item">
-            <img src="{{ project.cover_image.url }}" alt="{{ project.title }}">
+            <img src="{{ project.cover_image.url }}" alt="{{ project.title }}" style="object-position: {{ project.cover_image_position|default:'center' }};">
 
             <div class="overlay">
                 <h3>{{ project.title }}</h3>
-                <p>
-                    <a href="{% url 'discipline_detail' project.discipline.slug %}">{{ project.discipline }}</a>
-                    &middot;
-                    <a href="{% url 'category_detail' project.discipline.slug project.category.slug %}">{{ project.category }}</a>
+                <p class="project-card-classification">
+                    <a href="{% url 'project_type_detail' project.category.slug project.project_type.slug %}">{{ project.project_type.name }}</a>
                 </p>
 
-                {% with tags=project.tags.all %}
-                {% if tags %}
-                <p class="project-tags">
-                    {% for tag in tags %}
-                    <a href="{% url 'tag_detail' tag.slug %}">{{ tag.name }}</a>{% if not forloop.last %} &middot; {% endif %}
-                    {% endfor %}
-                </p>
-                {% endif %}
-                {% endwith %}
-
-                <a href="{% url 'project_detail' project.slug %}" class="view-btn">View Project</a>
+                <a href="{% url 'project_detail' project.slug %}" class="view-btn" aria-label="View project: {{ project.title }}">View Project</a>
             </div>
         </div>
         {% endfor %}

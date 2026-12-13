@@ -1,133 +1,260 @@
 {% extends 'base.html' %}
+{% block title %}{{ project.title }} | Chivalry Concepts{% endblock %}
+{% block meta_description %}{{ project.summary|default:project.description|truncatechars:155 }}{% endblock %}
+{% block body_class %}page-project-detail{% endblock %}
 {% block content %}
 
-<!-- HERO IMAGE -->
-<section class="project-hero">
-    <img src="{{ project.cover_image.url }}" alt="{{ project.title }} cover image">
-</section>
+<section class="project-intro" aria-labelledby="project-title">
+    <div class="container project-intro-container">
+        <nav class="project-back-nav" aria-label="Project navigation">
+            <a class="project-back-link" href="{% url 'works' %}">
+                <span aria-hidden="true">&larr;</span>
+                <span>Back to Projects</span>
+            </a>
+        </nav>
 
-<!-- HEADER -->
-<section class="project-header">
-    <h1>{{ project.title }}</h1>
-    <p class="category">
-        <a href="{% url 'discipline_detail' project.discipline.slug %}">{{ project.discipline }}</a>
-        &middot;
-        <a href="{% url 'category_detail' project.discipline.slug project.category.slug %}">{{ project.category }}</a>
-    </p>
-</section>
+        <div class="project-intro-grid">
+            <div class="project-intro-copy">
+                <p class="project-classification">
+                    <a href="{% url 'category_detail' project.category.slug %}">{{ project.category.name }}</a>
+                    <span aria-hidden="true">/</span>
+                    <a href="{% url 'project_type_detail' project.category.slug project.project_type.slug %}">{{ project.project_type.name }}</a>
+                </p>
+                <h1 id="project-title">{{ project.title }}</h1>
+                <p class="project-summary">{{ project.summary|default:project.description|truncatechars:260 }}</p>
 
-{% if project.summary %}
-<section class="project-section">
-    <h2>Summary</h2>
-    <p>{{ project.summary }}</p>
-</section>
-{% endif %}
-
-<!-- DESCRIPTION -->
-<section class="project-section">
-    <h2>Overview</h2>
-    <p>{{ project.description }}</p>
-</section>
-
-<!-- OPTIONAL SECTIONS -->
-{% if project.design_process %}
-<section class="project-section">
-    <h2>Design Process</h2>
-    <p>{{ project.design_process }}</p>
-</section>
-{% endif %}
-
-{% with technologies=project.technologies.all %}
-{% if technologies %}
-<section class="project-section">
-    <h2>Tools &amp; Technologies</h2>
-    <p>
-        {% for technology in technologies %}
-            {{ technology.name }}{% if not forloop.last %}, {% endif %}
-        {% endfor %}
-    </p>
-</section>
-{% endif %}
-{% endwith %}
-
-{% with tags=project.tags.all %}
-{% if tags %}
-<section class="project-section">
-    <h2>Tags</h2>
-    <p>
-        {% for tag in tags %}
-            <a href="{% url 'tag_detail' tag.slug %}">{{ tag.name }}</a>{% if not forloop.last %}, {% endif %}
-        {% endfor %}
-    </p>
-</section>
-{% endif %}
-{% endwith %}
-
-{% if project.live_url or project.github_url %}
-<section class="project-section">
-    <h2>Links</h2>
-    <p class="project-links">
-        {% if project.live_url %}
-            <a href="{{ project.live_url }}" class="btn" target="_blank" rel="noopener noreferrer">Live Website</a>
-        {% endif %}
-        {% if project.github_url %}
-            <a href="{{ project.github_url }}" class="btn" target="_blank" rel="noopener noreferrer">GitHub</a>
-        {% endif %}
-    </p>
-</section>
-{% endif %}
-
-{% with images=project.images.all %}
-{% if images %}
-<!-- GALLERY -->
-<section class="project-showcase">
-    <div class="container">
-        <h2 class="section-title">Gallery</h2>
-
-        <div class="gallery-grid">
-            {% for image in images %}
-            <figure class="gallery-item">
-                <img src="{{ image.image.url }}" alt="{{ image.alt_text|default:image.caption|default:project.title }}" class="lightbox-img">
-                {% if image.caption %}
-                <figcaption class="gallery-caption">{{ image.caption }}</figcaption>
+                {% if project.live_url or project.github_url %}
+                <div class="project-actions" aria-label="Project actions">
+                    {% if project.live_url %}
+                    <a href="{{ project.live_url }}" class="btn project-action project-action-primary" target="_blank" rel="noopener noreferrer" aria-label="Visit the live website for {{ project.title }} (opens in a new tab)">
+                        <span>Live Website</span>
+                        <span class="project-action-external" aria-hidden="true">↗</span>
+                    </a>
+                    {% endif %}
+                    {% if project.github_url %}
+                    <a href="{{ project.github_url }}" class="btn btn-outline project-action" target="_blank" rel="noopener noreferrer" aria-label="Open the GitHub repository for {{ project.title }} (opens in a new tab)">
+                        <span>GitHub</span>
+                        <span class="project-action-external" aria-hidden="true">↗</span>
+                    </a>
+                    {% endif %}
+                </div>
                 {% endif %}
-            </figure>
-            {% endfor %}
+            </div>
+
+            <div class="project-intro-media">
+                <div class="project-hero-frame float-soft">
+                    <button type="button" class="project-cover-trigger" data-project-cover-trigger data-lightbox-caption="{{ project.title }} cover image" aria-label="Open full-size cover image: {{ project.title }}" aria-haspopup="dialog" aria-controls="lightbox">
+                        <img src="{{ project.cover_image.url }}" alt="{{ project.title }} cover image" style="object-position: {{ project.cover_image_position|default:'center' }};">
+                        <span class="project-gallery-open" aria-hidden="true">View full image <span>↗</span></span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 </section>
 
+{% with images=project.images.all %}
+{% if images %}
+<section class="project-gallery" aria-labelledby="project-gallery-heading">
+    <div class="container project-gallery-container">
+        <div class="project-gallery-heading">
+            <p class="section-kicker">Selected imagery</p>
+            <h2 class="section-title" id="project-gallery-heading">Project Gallery</h2>
+        </div>
 
-<!-- LIGHTBOX -->
-<div id="lightbox" class="lightbox">
-    <span class="close">&times;</span>
-    <img class="lightbox-content" id="lightbox-img">
-</div>
-
-<script>
-const lightbox = document.getElementById("lightbox");
-const lightboxImg = document.getElementById("lightbox-img");
-const images = document.querySelectorAll(".lightbox-img");
-const closeBtn = document.querySelector(".close");
-
-images.forEach(img => {
-    img.addEventListener("click", () => {
-        lightbox.style.display = "flex";
-        lightboxImg.src = img.src;
-    });
-});
-
-closeBtn.onclick = () => {
-    lightbox.style.display = "none";
-};
-
-lightbox.onclick = (e) => {
-    if (e.target !== lightboxImg) {
-        lightbox.style.display = "none";
-    }
-};
-</script>
+        <div class="project-gallery-grid">
+            {% for image in images %}
+            {% with image_alt=image.alt_text|default:image.caption|default:project.title %}
+            <figure class="project-gallery-item float-soft">
+                <button type="button" class="project-gallery-trigger" data-project-gallery-trigger data-lightbox-caption="{{ image.caption }}" aria-label="Open full-size image: {{ image_alt }}">
+                    <img src="{{ image.image.url }}" alt="{{ image_alt }}" loading="lazy" decoding="async">
+                    <span class="project-gallery-open" aria-hidden="true">View image <span>↗</span></span>
+                </button>
+                {% if image.caption %}
+                <figcaption class="project-gallery-caption">{{ image.caption }}</figcaption>
+                {% endif %}
+            </figure>
+            {% endwith %}
+            {% endfor %}
+        </div>
+    </div>
+</section>
 {% endif %}
+
+<dialog id="lightbox" class="project-lightbox" data-project-lightbox aria-label="Project image viewer">
+    <button type="button" class="project-lightbox-close" data-lightbox-close aria-label="Close image viewer">
+        <span aria-hidden="true">&times;</span>
+    </button>
+    {% if images|length > 1 %}
+    <button type="button" class="project-lightbox-nav project-lightbox-previous" data-lightbox-previous aria-label="Previous image">
+        <span aria-hidden="true">&larr;</span>
+    </button>
+    {% endif %}
+    <figure class="project-lightbox-figure">
+        <img class="project-lightbox-image" data-lightbox-image alt="">
+        <figcaption class="project-lightbox-caption" data-lightbox-caption-display hidden></figcaption>
+    </figure>
+    {% if images|length > 1 %}
+    <button type="button" class="project-lightbox-nav project-lightbox-next" data-lightbox-next aria-label="Next image">
+        <span aria-hidden="true">&rarr;</span>
+    </button>
+    {% endif %}
+</dialog>
 {% endwith %}
+
+<section class="project-information" aria-labelledby="project-information-heading">
+    <div class="container project-information-container">
+        <div class="project-information-heading">
+            <p class="section-kicker">The case study</p>
+            <h2 class="section-title" id="project-information-heading">Project Information</h2>
+        </div>
+
+        <div class="project-accordion">
+            <details class="project-accordion-item" open>
+                <summary>
+                    {% if project.category.slug == 'graphic-design' %}Design Concept{% else %}Project Overview{% endif %}
+                </summary>
+                <div class="project-accordion-panel">
+                    {{ project.description|linebreaks }}
+                </div>
+            </details>
+
+            {% if project.features %}
+            <details class="project-accordion-item" {% if project.category.slug != 'graphic-design' %}open{% endif %}>
+                <summary>
+                    {% if project.category.slug == 'graphic-design' %}Deliverables{% else %}Key Features{% endif %}
+                </summary>
+                <div class="project-accordion-panel">
+                    {{ project.features|linebreaks }}
+                </div>
+            </details>
+            {% endif %}
+
+            {% with technologies=project.technologies.all %}
+            {% if technologies %}
+            <details class="project-accordion-item" open>
+                <summary>Technologies Used</summary>
+                <div class="project-accordion-panel">
+                    <ul class="project-technology-list">
+                        {% for technology in technologies %}
+                        <li>{{ technology.name }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </details>
+            {% endif %}
+            {% endwith %}
+
+            {% if project.challenge %}
+            <details class="project-accordion-item">
+                <summary>
+                    {% if project.category.slug == 'graphic-design' %}Project Brief{% else %}The Challenge{% endif %}
+                </summary>
+                <div class="project-accordion-panel">
+                    {{ project.challenge|linebreaks }}
+                </div>
+            </details>
+            {% endif %}
+
+            {% if project.role %}
+            <details class="project-accordion-item">
+                <summary>My Role</summary>
+                <div class="project-accordion-panel">
+                    {{ project.role|linebreaks }}
+                </div>
+            </details>
+            {% endif %}
+
+            {% if project.solution %}
+            <details class="project-accordion-item">
+                <summary>
+                    {% if project.category.slug == 'graphic-design' %}Creative Direction{% else %}The Solution{% endif %}
+                </summary>
+                <div class="project-accordion-panel">
+                    {{ project.solution|linebreaks }}
+                </div>
+            </details>
+            {% endif %}
+
+            {% if project.design_process %}
+            <details class="project-accordion-item">
+                <summary>
+                    {% if project.category.slug == 'graphic-design' %}Design Process{% else %}Technical Implementation{% endif %}
+                </summary>
+                <div class="project-accordion-panel">
+                    {{ project.design_process|linebreaks }}
+                </div>
+            </details>
+            {% endif %}
+
+            {% if project.outcome %}
+            <details class="project-accordion-item">
+                <summary>Project Outcome</summary>
+                <div class="project-accordion-panel">
+                    {{ project.outcome|linebreaks }}
+                </div>
+            </details>
+            {% endif %}
+        </div>
+
+        {% with tags=project.tags.all %}
+        {% if tags %}
+        <div class="project-tag-section">
+            <p class="project-fact-label">Topics</p>
+            <ul class="project-tags" aria-label="Project tags">
+                {% for tag in tags %}
+                <li><a href="{% url 'tag_detail' tag.slug %}">{{ tag.name }}</a></li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        {% if project.project_date or project.client or project.duration %}
+        <div class="project-facts">
+            <h3>Project Details</h3>
+            <dl class="project-meta-list">
+                {% if project.project_date %}
+                <div><dt>Date</dt><dd>{{ project.project_date|date:"F Y" }}</dd></div>
+                {% endif %}
+                {% if project.client %}
+                <div><dt>Client</dt><dd>{{ project.client }}</dd></div>
+                {% endif %}
+                {% if project.duration %}
+                <div><dt>Duration</dt><dd>{{ project.duration }}</dd></div>
+                {% endif %}
+            </dl>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+{% if related_projects %}
+<section class="project-related" aria-labelledby="related-heading">
+    <div class="container">
+        <h2 class="section-title" id="related-heading">Related Projects</h2>
+        <div class="related-project-grid">
+            {% for related in related_projects %}
+            <article class="related-project-card">
+                <a href="{% url 'project_detail' related.slug %}">
+                    <img src="{{ related.cover_image.url }}" alt="{{ related.title }} cover image" loading="lazy" style="object-position: {{ related.cover_image_position|default:'center' }};">
+                    <div class="related-project-meta">
+                        <p>{{ related.category.name }} / {{ related.project_type.name }}</p>
+                        <h3>{{ related.title }}</h3>
+                    </div>
+                </a>
+            </article>
+            {% endfor %}
+        </div>
+        <a href="{% url 'works' %}" class="btn btn-outline project-explore-link">Explore More Work</a>
+    </div>
+</section>
+{% else %}
+<section class="project-related project-related-single">
+    <div class="container">
+        <a href="{% url 'works' %}" class="btn btn-outline project-explore-link">Explore More Work</a>
+    </div>
+</section>
+{% endif %}
 
 {% endblock %}

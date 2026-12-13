@@ -1,90 +1,88 @@
 {% load static %}
 <!doctype html>
-<html>
+<html lang="en">
   <head>
-    <title>Portfolio</title>
-    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}Chivalry Concepts | Creative &amp; Technology Studio{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}Chivalry Concepts is a creative and technology studio by Aondona Joshua, crafting brand identities and digital experiences.{% endblock %}" />
+    <meta name="theme-color" content="#020202" />
+    <link rel="icon" href="{% static 'images/hero.jpg' %}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261212-6" />
+    {% block extra_head %}{% endblock %}
   </head>
-  <body>
-    <nav class="navbar">
-      <ul class="nav-links">
-        <li><a href="{% url 'home' %}">Home</a></li>
-        <li><a href="{% url 'works' %}">Work</a></li>
-        <li><a href="{% url 'about' %}">About</a></li>
-        <li><a href="{% url 'about' %}#contact">Contact</a></li>
-      </ul>
-    </nav>
+  <body class="{% block body_class %}{% endblock %}">
+    <a class="skip-link" href="#main-content">Skip to content</a>
 
-    {% block content %}{% endblock %}
+    <header class="site-header" data-header>
+      <nav class="navbar" aria-label="Primary">
+        <a class="brand-wordmark" href="{% url 'home' %}" aria-label="Chivalry Concepts home">
+          <span class="brand-wordmark-main">CHIVALRY</span>
+          <span class="brand-wordmark-sub">CONCEPTS</span>
+        </a>
 
-    <script>
-      const changingText = document.getElementById("changing-text");
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" data-nav-toggle>
+          <span class="sr-only">Menu</span>
+          <span class="nav-toggle-line" aria-hidden="true"></span>
+          <span class="nav-toggle-line" aria-hidden="true"></span>
+        </button>
 
-      if (changingText) {
-        const words = ["Brands", "Logos", "Visuals"];
-        let i = 0;
+        <div class="nav-menu" id="primary-nav" data-nav-menu>
+          <ul class="nav-links">
+            <li><a class="nav-link{% if request.path == '/' %} is-active{% endif %}" href="{% url 'home' %}" {% if request.path == '/' %}aria-current="page"{% endif %}>Home</a></li>
+            <li><a class="nav-link{% if request.path == '/works/' or request.path|slice:':7' == '/works/' or request.path|slice:':12' == '/categories/' or request.path|slice:':6' == '/tags/' or request.path|slice:':9' == '/project/' %} is-active{% endif %}" href="{% url 'works' %}" {% if request.path == '/works/' or request.path|slice:':7' == '/works/' %}aria-current="page"{% endif %}>Work</a></li>
+            <li><a class="nav-link{% if request.path == '/about/' %} is-active{% endif %}" href="{% url 'about' %}" {% if request.path == '/about/' %}aria-current="page"{% endif %}>About</a></li>
+            <li><a class="nav-link nav-link-contact" href="{% url 'about' %}#contact">Contact</a></li>
+          </ul>
+          <a class="nav-cta" href="https://wa.me/2349029668725" target="_blank" rel="noopener noreferrer">Let&#39;s talk</a>
+        </div>
+      </nav>
+    </header>
 
-        setInterval(() => {
-          i = (i + 1) % words.length;
-          changingText.innerText = words[i];
-        }, 2000);
-      }
-    </script>
+    <main id="main-content" class="site-main" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
 
-    <script>
-      const elements = document.querySelectorAll(".fade-in");
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <a class="footer-wordmark" href="{% url 'home' %}">
+            <span class="brand-wordmark-main">CHIVALRY</span>
+            <span class="brand-wordmark-sub">CONCEPTS</span>
+          </a>
+          <p class="footer-tagline">A creative &amp; technology studio by <span class="footer-name">Aondona Joshua</span>.</p>
+          <p class="footer-micro">Design. Code. Identity.</p>
+        </div>
 
-      window.addEventListener("scroll", () => {
-        elements.forEach((el) => {
-          const position = el.getBoundingClientRect().top;
-          if (position < window.innerHeight - 50) {
-            el.classList.add("show");
-          }
-        });
-      });
-    </script>
+        <div class="footer-nav" aria-label="Footer navigation">
+          <p class="footer-label">Navigate</p>
+          <ul class="footer-links">
+            <li><a href="{% url 'home' %}">Home</a></li>
+            <li><a href="{% url 'works' %}">Work</a></li>
+            <li><a href="{% url 'about' %}">About</a></li>
+            <li><a href="{% url 'about' %}#contact">Contact</a></li>
+          </ul>
+        </div>
 
-    <script>
-      function revealOnLoad() {
-        const elements = document.querySelectorAll(".reveal");
-        elements.forEach((el, index) => {
-          setTimeout(() => {
-            el.classList.add("active");
-          }, index * 200);
-        });
-      }
+        <div class="footer-contact">
+          <p class="footer-label">Connect</p>
+          <ul class="footer-links footer-contact-list">
+            <li><a href="https://wa.me/2349029668725" target="_blank" rel="noopener noreferrer">WhatsApp <span class="footer-contact-value">+234 902 966 8725</span></a></li>
+            <li><a href="mailto:joshuaaondona3@gmail.com">Email <span class="footer-contact-value">joshuaaondona3@gmail.com</span></a></li>
+          </ul>
+        </div>
+      </div>
 
-      window.addEventListener("load", revealOnLoad);
-    </script>
-
-    <script>
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add("show");
-            }
-          });
-        },
-        { threshold: 0.2 },
-      );
-
-      document
-        .querySelectorAll(".fade-up, .fade-left, .fade-right")
-        .forEach((el) => {
-          observer.observe(el);
-        });
-    </script>
-
-    <footer class="footer">
-      <p>© 2026 Chivalry Concepts. All rights reserved.</p>
-
-      <div class="footer-links">
-        <a href="{% url 'home' %}">Home</a>
-        <a href="{% url 'works' %}">Works</a>
-        <a href="{% url 'about' %}">About</a>
-        <a href="{% url 'about' %}#contact">Contact</a>
+      <div class="footer-bottom">
+        <p>&copy; 2026 Chivalry Concepts. All rights reserved.</p>
+        <p class="footer-credit">Designed &amp; built by Aondona Joshua.</p>
       </div>
     </footer>
+
+    <script src="{% static 'js/main.js' %}?v=20261212-6" defer></script>
+    {% block extra_scripts %}{% endblock %}
   </body>
 </html>

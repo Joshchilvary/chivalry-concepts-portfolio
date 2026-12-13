@@ -1,16 +1,112 @@
+import os
+import subprocess
+import sys
 from io import BytesIO
+from pathlib import Path
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
-from django.test import RequestFactory, TestCase
+from django.db.migrations.executor import MigrationExecutor
+from django.test import (
+    RequestFactory,
+    SimpleTestCase,
+    TestCase,
+    TransactionTestCase,
+    override_settings,
+)
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
+from tempfile import TemporaryDirectory
+from django.core.files.base import ContentFile
 
-from .models import Category, Discipline, Project, ProjectImage, Tag, Technology
+from .models import (
+    Category,
+    PortfolioProfile,
+    Project,
+    ProjectImage,
+    ProjectType,
+    Tag,
+    Technology,
+)
+
+
+class DeploymentSettingsTests(SimpleTestCase):
+    project_root = Path(__file__).resolve().parents[1]
+
+    def run_settings_process(self, *, debug, database_url, cloudinary_url, code):
+        environment = os.environ.copy()
+        environment.update(
+            {
+                "DEBUG": debug,
+                "DATABASE_URL": database_url,
+                "CLOUDINARY_URL": cloudinary_url,
+                "DJANGO_SETTINGS_MODULE": "portfolio.settings",
+                "SECRET_KEY": "deployment-settings-test-key",
+            }
+        )
+        return subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=self.project_root,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_production_requires_database_url(self):
+        result = self.run_settings_process(
+            debug="False",
+            database_url="",
+            cloudinary_url="cloudinary://test:test@example",
+            code="import portfolio.settings",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("DATABASE_URL must be set", result.stderr)
+
+    def test_local_development_uses_filesystem_storage_and_sqlite(self):
+        result = self.run_settings_process(
+            debug="True",
+            database_url="",
+            cloudinary_url="",
+            code=(
+                "import django; django.setup(); "
+                "from django.conf import settings; "
+                "from core.models import PortfolioProfile; "
+                "print(settings.DATABASES['default']['ENGINE']); "
+                "print(type(PortfolioProfile._meta.get_field('resume').storage).__name__)"
+            ),
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("django.db.backends.sqlite3", result.stdout)
+        self.assertIn("FileSystemStorage", result.stdout)
+
+    def test_production_resume_uses_raw_cloudinary_storage(self):
+        result = self.run_settings_process(
+            debug="False",
+            database_url="postgresql://test:test@127.0.0.1:1/test",
+            cloudinary_url="cloudinary://test:test@example",
+            code=(
+                "import django; django.setup(); "
+                "from cloudinary_storage.storage import "
+                "MediaCloudinaryStorage, RawMediaCloudinaryStorage; "
+                "from django.core.files.storage import storages; "
+                "from core.models import PortfolioProfile; "
+                "assert isinstance(storages['default'], MediaCloudinaryStorage); "
+                "assert isinstance(PortfolioProfile._meta.get_field('resume').storage, "
+                "RawMediaCloudinaryStorage)"
+            ),
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 def make_image_file(name="test.jpg"):
@@ -22,31 +118,272 @@ def make_image_file(name="test.jpg"):
 
 class BaseDataTestCase(TestCase):
     def setUp(self):
-        self.graphic = Discipline.objects.get(slug="graphic-design")
-        self.web = Discipline.objects.get(slug="web-development")
-        self.branding = Category.objects.create(
-            discipline=self.graphic, name="Branding"
+        self.graphic = Category.objects.get(slug="graphic-design")
+        self.web = Category.objects.get(slug="web-development")
+        self.branding = ProjectType.objects.get(
+            category=self.graphic, slug="branding"
         )
-        self.websites = Category.objects.create(
-            discipline=self.web, name="Websites"
+        self.websites = ProjectType.objects.get(
+            category=self.web, slug="website"
         )
 
     def create_project(self, **overrides):
         data = {
             "title": "Test Project",
             "description": "A test project description.",
-            "discipline": self.graphic,
-            "category": self.branding,
+            "category": self.graphic,
+            "project_type": self.branding,
             "cover_image": "projects/test-cover.jpg",
         }
         data.update(overrides)
         return Project.objects.create(**data)
 
 
-class DisciplineMigrationTests(TestCase):
-    def test_disciplines_created_by_data_migration(self):
-        self.assertTrue(Discipline.objects.filter(slug="graphic-design").exists())
-        self.assertTrue(Discipline.objects.filter(slug="web-development").exists())
+class CategoryMigrationTests(TestCase):
+    def test_categories_are_preserved(self):
+        self.assertTrue(Category.objects.filter(slug="graphic-design").exists())
+        self.assertTrue(Category.objects.filter(slug="web-development").exists())
+
+    def test_project_types_are_available(self):
+        self.assertTrue(
+            ProjectType.objects.filter(
+                category__slug="graphic-design", slug="branding"
+            ).exists()
+        )
+        self.assertTrue(
+            ProjectType.objects.filter(
+                category__slug="graphic-design",
+                slug="flyers",
+                name="Flyer Design",
+            ).exists()
+        )
+        self.assertTrue(
+            ProjectType.objects.filter(
+                category__slug="web-development", slug="web-application"
+            ).exists()
+        )
+
+
+class TaxonomyMigrationTests(TransactionTestCase):
+    migrate_from = ("core", "0007_finalize_cms_schema")
+    migrate_to = ("core", "0008_restructure_taxonomy")
+
+    def tearDown(self):
+        call_command("migrate", verbosity=0, interactive=False)
+        super().tearDown()
+
+    def test_rename_preserves_records_and_supports_rollback_and_reapply(self):
+        using = connection.alias
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        old_apps = executor.loader.project_state([self.migrate_from]).apps
+
+        Discipline = old_apps.get_model("core", "Discipline")
+        OldCategory = old_apps.get_model("core", "Category")
+        OldProject = old_apps.get_model("core", "Project")
+        OldProjectImage = old_apps.get_model("core", "ProjectImage")
+        OldTag = old_apps.get_model("core", "Tag")
+        OldTechnology = old_apps.get_model("core", "Technology")
+
+        graphic = Discipline.objects.using(using).get(slug="graphic-design")
+        web = Discipline.objects.using(using).get(slug="web-development")
+        branding = OldCategory.objects.using(using).get(
+            discipline=graphic, slug="branding"
+        )
+        flyers = OldCategory.objects.using(using).get(
+            discipline=graphic, slug="flyers"
+        )
+        old_category_content_type = ContentType.objects.using(using).get(
+            app_label="core", model="projecttype"
+        )
+        old_discipline_content_type = ContentType.objects.using(using).get(
+            app_label="core", model="category"
+        )
+        category_permission = Permission.objects.using(using).get(
+            content_type_id=old_category_content_type.pk,
+            codename="add_category",
+        )
+        discipline_permission = Permission.objects.using(using).get(
+            content_type_id=old_discipline_content_type.pk,
+            codename="add_discipline",
+        )
+        custom_permission = Permission.objects.using(using).create(
+            content_type_id=old_category_content_type.pk,
+            name="Can review category",
+            codename="review_category",
+        )
+        tag = OldTag.objects.using(using).create(name="Migration Tag")
+        technology = OldTechnology.objects.using(using).create(
+            name="Migration Tool"
+        )
+        project = OldProject.objects.using(using).create(
+            title="Migration Preservation Project",
+            slug="migration-preservation-project",
+            summary="Preserve this summary.",
+            description="Preserve this description.",
+            discipline=graphic,
+            category=flyers,
+            cover_image="projects/preserved-cover.jpg",
+            featured=True,
+            status="published",
+            live_url="https://example.com/project",
+            github_url="https://github.com/example/project",
+        )
+        project.tags.add(tag)
+        project.technologies.add(technology)
+        gallery = OldProjectImage.objects.using(using).create(
+            project=project,
+            image="projects/gallery/preserved-image.jpg",
+            caption="Preserved gallery image",
+            alt_text="A preserved project image",
+            display_order=3,
+        )
+
+        project_id = project.pk
+        category_ids = (graphic.pk, web.pk, branding.pk, flyers.pk)
+        category_content_type_id = old_category_content_type.pk
+        discipline_content_type_id = old_discipline_content_type.pk
+        category_permission_id = category_permission.pk
+        discipline_permission_id = discipline_permission.pk
+        custom_permission_id = custom_permission.pk
+        tag_id = tag.pk
+        technology_id = technology.pk
+        gallery_id = gallery.pk
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        executor = MigrationExecutor(connection)
+        new_apps = executor.loader.project_state([self.migrate_to]).apps
+        Category = new_apps.get_model("core", "Category")
+        ProjectType = new_apps.get_model("core", "ProjectType")
+        Project = new_apps.get_model("core", "Project")
+        ProjectImage = new_apps.get_model("core", "ProjectImage")
+
+        migrated_project = Project.objects.using(using).get(pk=project_id)
+        self.assertEqual(migrated_project.category_id, category_ids[0])
+        self.assertEqual(migrated_project.project_type_id, category_ids[3])
+        self.assertEqual(migrated_project.slug, "migration-preservation-project")
+        self.assertEqual(migrated_project.cover_image.name, "projects/preserved-cover.jpg")
+        self.assertEqual(migrated_project.status, "published")
+        self.assertTrue(migrated_project.featured)
+        self.assertEqual(migrated_project.live_url, "https://example.com/project")
+        self.assertEqual(migrated_project.github_url, "https://github.com/example/project")
+        self.assertEqual(
+            list(
+                migrated_project.tags.using(using).values_list("pk", flat=True)
+            ),
+            [tag_id],
+        )
+        self.assertEqual(
+            list(
+                migrated_project.technologies.using(using).values_list(
+                    "pk", flat=True
+                )
+            ),
+            [technology_id],
+        )
+        migrated_gallery = ProjectImage.objects.using(using).get(pk=gallery_id)
+        self.assertEqual(
+            migrated_gallery.image.name,
+            "projects/gallery/preserved-image.jpg",
+        )
+        self.assertEqual(migrated_gallery.display_order, 3)
+        self.assertEqual(
+            Category.objects.using(using).get(pk=category_ids[0]).slug,
+            "graphic-design",
+        )
+        self.assertEqual(
+            ProjectType.objects.using(using).get(pk=category_ids[3]).name,
+            "Flyer Design",
+        )
+        self.assertEqual(
+            ProjectType.objects.using(using).get(pk=category_ids[3]).slug,
+            "flyers",
+        )
+        self.assertEqual(
+            Permission.objects.using(using)
+            .get(pk=category_permission_id)
+            .codename,
+            "add_projecttype",
+        )
+        self.assertEqual(
+            Permission.objects.using(using)
+            .get(pk=discipline_permission_id)
+            .codename,
+            "add_category",
+        )
+        self.assertEqual(
+            Permission.objects.using(using)
+            .get(pk=discipline_permission_id)
+            .content_type_id,
+            discipline_content_type_id,
+        )
+        self.assertEqual(
+            Permission.objects.using(using)
+            .get(pk=custom_permission_id)
+            .content_type_id,
+            category_content_type_id,
+        )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        executor = MigrationExecutor(connection)
+        rolled_back_apps = executor.loader.project_state([self.migrate_from]).apps
+        RolledBackProject = rolled_back_apps.get_model("core", "Project")
+        rolled_back_project = RolledBackProject.objects.using(using).get(
+            pk=project_id
+        )
+        self.assertEqual(rolled_back_project.discipline_id, category_ids[0])
+        self.assertEqual(rolled_back_project.category_id, category_ids[3])
+        self.assertEqual(
+            rolled_back_project.tags.using(using).get().pk, tag_id
+        )
+        self.assertEqual(
+            rolled_back_project.technologies.using(using).get().pk,
+            technology_id,
+        )
+        self.assertEqual(
+            Permission.objects.using(using)
+            .get(pk=category_permission_id)
+            .codename,
+            "add_category",
+        )
+        self.assertEqual(
+            Permission.objects.using(using)
+            .get(pk=discipline_permission_id)
+            .codename,
+            "add_discipline",
+        )
+        self.assertEqual(
+            Permission.objects.using(using)
+            .get(pk=discipline_permission_id)
+            .content_type_id,
+            discipline_content_type_id,
+        )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        executor = MigrationExecutor(connection)
+        reapplied_apps = executor.loader.project_state([self.migrate_to]).apps
+        ReappliedProjectType = reapplied_apps.get_model("core", "ProjectType")
+        self.assertEqual(
+            ReappliedProjectType.objects.using(using).filter(
+                category_id=category_ids[0], slug="flyers"
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            Permission.objects.using(using)
+            .get(pk=custom_permission_id)
+            .content_type_id,
+            category_content_type_id,
+        )
+        self.assertEqual(
+            ReappliedProjectType.objects.using(using).filter(
+                category_id=category_ids[1], slug="web-application"
+            ).count(),
+            1,
+        )
 
 
 class ProjectModelTests(BaseDataTestCase):
@@ -71,13 +408,23 @@ class ProjectModelTests(BaseDataTestCase):
         project = self.create_project()
         self.assertEqual(project.status, Project.Status.DRAFT)
 
-    def test_category_discipline_mismatch_is_invalid(self):
+    def test_category_slug_is_generated(self):
+        category = Category.objects.create(name="Digital Media")
+        self.assertEqual(category.slug, "digital-media")
+
+    def test_project_type_slug_is_generated_within_category(self):
+        project_type = ProjectType.objects.create(
+            category=self.graphic, name="Illustration Design"
+        )
+        self.assertEqual(project_type.slug, "illustration-design")
+
+    def test_project_type_category_mismatch_is_invalid(self):
         project = Project(
             title="Mismatch",
             slug="mismatch",
             description="Description.",
-            discipline=self.graphic,
-            category=self.websites,
+            category=self.graphic,
+            project_type=self.websites,
             cover_image="projects/mismatch.jpg",
         )
         with self.assertRaises(ValidationError):
@@ -88,6 +435,90 @@ class ProjectModelTests(BaseDataTestCase):
         technology = Technology.objects.create(name="Adobe Illustrator")
         project.technologies.add(technology)
         self.assertIn(technology, project.technologies.all())
+
+    def test_cover_image_position_defaults_to_center(self):
+        project = self.create_project()
+        self.assertEqual(project.cover_image_position, "center")
+
+    def test_cover_image_position_accepts_focal_choice(self):
+        project = self.create_project(cover_image_position="top")
+        self.assertEqual(project.cover_image_position, "top")
+
+    def test_case_study_fields_can_be_optional(self):
+        project = self.create_project(
+            challenge="A verified challenge",
+            role="My contribution",
+            solution="The implemented solution",
+            features="A feature list",
+            outcome="A completed outcome",
+            project_date="2026-01-15",
+            client="An optional client",
+            duration="Two weeks",
+        )
+        self.assertEqual(project.challenge, "A verified challenge")
+        self.assertEqual(project.role, "My contribution")
+        self.assertEqual(project.solution, "The implemented solution")
+        self.assertEqual(project.features, "A feature list")
+        self.assertEqual(project.outcome, "A completed outcome")
+
+
+class PortfolioProfileTests(TestCase):
+    def test_pdf_validation_rejects_non_pdf_file(self):
+        profile = PortfolioProfile(
+            resume=SimpleUploadedFile(
+                "resume.txt",
+                b"not a pdf",
+                content_type="text/plain",
+            )
+        )
+        with self.assertRaises(ValidationError):
+            profile.full_clean()
+
+    def test_about_download_button_is_hidden_without_resume(self):
+        response = self.client.get(reverse("about"))
+        self.assertNotContains(response, "Download Resume")
+
+    def test_about_creator_actions_include_whatsapp_and_conditional_resume(self):
+        response = self.client.get(reverse("about"))
+        html = response.content.decode()
+        actions = html.split('<div class="about-profile-actions">', 1)[1].split(
+            "</div>", 1
+        )[0]
+        self.assertIn('href="https://wa.me/2349029668725"', actions)
+        self.assertIn("Start a Conversation", actions)
+        self.assertNotIn("Download Resume", actions)
+
+    def test_resume_download_returns_404_without_resume(self):
+        response = self.client.get(reverse("resume_download"))
+        self.assertEqual(response.status_code, 404)
+
+    def test_resume_download_is_public_and_uses_safe_filename(self):
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                profile = PortfolioProfile.get_solo()
+                profile.resume.save(
+                    "aondona-resume.pdf",
+                    ContentFile(b"%PDF-1.4\n"),
+                    save=True,
+                )
+                response = self.client.get(reverse("resume_download"))
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(
+                    "Aondona-Joshua-Resume.pdf",
+                    response["Content-Disposition"],
+                )
+                response.close()
+                about = self.client.get(reverse("about"))
+                html = about.content.decode()
+                actions = html.split(
+                    '<div class="about-profile-actions">', 1
+                )[1].split("</div>", 1)[0]
+                self.assertIn("Start a Conversation", actions)
+                self.assertIn(
+                    f'href="{reverse("resume_download")}"', actions
+                )
+                self.assertIn("Download Resume", actions)
+                self.assertEqual(html.count("Download Resume"), 1)
 
 
 class ProjectVisibilityTests(BaseDataTestCase):
@@ -130,15 +561,46 @@ class ProjectVisibilityTests(BaseDataTestCase):
         )
         self.assertContains(response, "Adobe Illustrator")
 
+    def test_published_detail_displays_populated_case_study_fields(self):
+        self.published.challenge = "A clear challenge"
+        self.published.role = "My exact contribution"
+        self.published.solution = "The solution"
+        self.published.features = "A key feature"
+        self.published.outcome = "The outcome"
+        self.published.save()
+        response = self.client.get(
+            reverse("project_detail", args=[self.published.slug])
+        )
+        self.assertContains(response, "Project Brief")
+        self.assertContains(response, "A clear challenge")
+        self.assertContains(response, "My exact contribution")
+        self.assertContains(response, "The solution")
+        self.assertContains(response, "A key feature")
+        self.assertContains(response, "The outcome")
+
     def test_works_excludes_drafts(self):
         response = self.client.get(reverse("works"))
         self.assertContains(response, "Published Project")
         self.assertNotContains(response, "Draft Project")
 
     def test_home_excludes_drafts(self):
+        self.draft.featured = True
+        self.draft.save(update_fields=["featured"])
         response = self.client.get(reverse("home"))
         self.assertContains(response, "Published Project")
         self.assertNotContains(response, "Draft Project")
+
+    def test_home_includes_featured_project_with_urban_nights_slug(self):
+        project = self.create_project(
+            title="Urban Nights Flyer Series",
+            status=Project.Status.PUBLISHED,
+            featured=True,
+        )
+        self.assertEqual(project.slug, "urban-nights-flyer-series")
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, project.title)
 
     def test_home_links_use_canonical_slug_urls(self):
         response = self.client.get(reverse("home"))
@@ -248,16 +710,96 @@ class ProjectDetailPresentationTests(BaseDataTestCase):
         response = self.client.get(
             reverse("project_detail", args=[self.project.slug])
         )
+        content = response.content.decode()
         self.assertContains(response, "A concise case study summary.")
         self.assertContains(response, self.graphic.name)
         self.assertContains(response, self.branding.name)
         self.assertContains(response, self.tag.name)
         self.assertContains(response, self.technology.name)
         self.assertContains(response, "Research, design and delivery.")
+        self.assertContains(response, "Design Concept")
+        self.assertContains(response, "Design Process")
+        self.assertContains(response, "Technologies Used")
+        self.assertContains(response, "Live Website")
         self.assertContains(response, 'href="https://example.com/live"')
         self.assertContains(response, 'href="https://github.com/example/repo"')
+        self.assertContains(response, 'target="_blank" rel="noopener noreferrer"')
+        self.assertContains(response, 'aria-label="Visit the live website')
+        self.assertLess(
+            content.index('class="project-actions"'),
+            content.index('id="project-gallery-heading"'),
+        )
+        self.assertLess(
+            content.index('id="project-gallery-heading"'),
+            content.index('class="project-accordion"'),
+        )
         self.assertContains(response, 'rel="noopener noreferrer"')
         self.assertContains(response, 'alt="Case Study Project cover image"')
+
+    def test_cover_image_is_an_accessible_lightbox_trigger(self):
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug])
+        )
+        self.assertContains(response, 'data-project-cover-trigger')
+        self.assertContains(
+            response,
+            'aria-label="Open full-size cover image: Case Study Project"',
+        )
+        self.assertContains(response, 'aria-haspopup="dialog"')
+        self.assertContains(response, 'aria-controls="lightbox"')
+
+    def test_web_case_study_uses_independent_accordions_and_expected_defaults(self):
+        self.project.category = self.web
+        self.project.project_type = self.websites
+        self.project.challenge = "The project challenge."
+        self.project.role = "My contribution."
+        self.project.solution = "The solution."
+        self.project.features = "The key features."
+        self.project.design_process = "Technical implementation."
+        self.project.outcome = "The outcome."
+        self.project.save()
+
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug])
+        )
+        content = response.content.decode()
+
+        for heading in (
+            "Project Overview",
+            "Key Features",
+            "Technologies Used",
+            "The Challenge",
+            "My Role",
+            "The Solution",
+            "Technical Implementation",
+            "Project Outcome",
+        ):
+            with self.subTest(heading=heading):
+                self.assertContains(response, heading)
+
+        self.assertEqual(
+            content.count('<details class="project-accordion-item" open>'), 3
+        )
+        self.assertEqual(
+            content.count('<details class="project-accordion-item">'), 5
+        )
+        self.assertNotIn('name="project-accordion"', content)
+
+    def test_graphic_case_study_uses_design_focused_labels(self):
+        self.project.challenge = "The design brief."
+        self.project.solution = "The creative direction."
+        self.project.features = "The final deliverables."
+        self.project.save()
+
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug])
+        )
+
+        for heading in ("Project Brief", "Creative Direction", "Deliverables"):
+            with self.subTest(heading=heading):
+                self.assertContains(response, heading)
+        self.assertNotContains(response, "The Challenge")
+        self.assertNotContains(response, "Technical Implementation")
 
     def test_gallery_ordering_captions_and_alt_text(self):
         response = self.client.get(
@@ -278,6 +820,11 @@ class ProjectDetailPresentationTests(BaseDataTestCase):
         self.assertContains(response, 'alt="Second alt text"')
         self.assertContains(response, 'alt="Caption fallback"')
         self.assertContains(response, 'alt="Case Study Project"')
+        self.assertContains(
+            response, '<dialog id="lightbox" class="project-lightbox"'
+        )
+        self.assertContains(response, 'data-lightbox-previous')
+        self.assertContains(response, 'data-lightbox-next')
 
     def test_optional_sections_are_hidden_when_empty(self):
         project = self.create_project(
@@ -290,13 +837,16 @@ class ProjectDetailPresentationTests(BaseDataTestCase):
         self.assertNotContains(response, "Summary")
         self.assertNotContains(response, "Design Process")
         self.assertNotContains(response, "Tags")
-        self.assertNotContains(response, "Tools &amp; Technologies")
+        self.assertNotContains(response, "Technologies Used")
         self.assertNotContains(response, "Links")
+        self.assertNotContains(response, "Live Website")
+        self.assertNotContains(response, "GitHub")
         self.assertNotContains(response, "Gallery")
-        self.assertNotContains(response, 'id="lightbox"')
+        self.assertContains(response, 'id="lightbox"')
+        self.assertNotContains(response, 'data-lightbox-next')
 
     def test_detail_prefetches_related_data(self):
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(5):
             response = self.client.get(
                 reverse("project_detail", args=[self.project.slug])
             )
@@ -306,8 +856,8 @@ class ProjectDetailPresentationTests(BaseDataTestCase):
 class ProjectBrowsingTests(BaseDataTestCase):
     def setUp(self):
         super().setUp()
-        self.flyers = Category.objects.create(
-            discipline=self.graphic, name="Flyers"
+        self.flyers = ProjectType.objects.get(
+            category=self.graphic, slug="flyers"
         )
         self.tag = Tag.objects.create(name="tagtoken")
         self.second_tag = Tag.objects.create(name="tagtoken two")
@@ -320,7 +870,7 @@ class ProjectBrowsingTests(BaseDataTestCase):
             description="Unique descriptiontoken",
             design_process="Unique processtoken",
             status=Project.Status.PUBLISHED,
-            category=self.branding,
+            project_type=self.branding,
         )
         self.alpha.tags.add(self.tag, self.second_tag)
         self.alpha.technologies.add(self.technology)
@@ -329,43 +879,99 @@ class ProjectBrowsingTests(BaseDataTestCase):
             title="Beta Flyer Project",
             summary="Beta summary",
             status=Project.Status.PUBLISHED,
-            category=self.flyers,
+            project_type=self.flyers,
         )
         self.beta.tags.add(self.poster_tag)
 
         self.gamma = self.create_project(
             title="Gamma Website Project",
             status=Project.Status.PUBLISHED,
-            discipline=self.web,
-            category=self.websites,
+            category=self.web,
+            project_type=self.websites,
         )
 
         self.draft = self.create_project(
             title="Draft Hidden Project",
             status=Project.Status.DRAFT,
-            category=self.branding,
+            project_type=self.branding,
         )
         self.draft.tags.add(self.tag)
         self.draft.technologies.add(self.technology)
+
+    def test_project_card_overlays_only_show_title_type_and_view_link(self):
+        web_application = ProjectType.objects.get(
+            category=self.web, slug="web-application"
+        )
+        application = self.create_project(
+            title="Web Application Card",
+            status=Project.Status.PUBLISHED,
+            category=self.web,
+            project_type=web_application,
+        )
+        application.tags.add(self.tag)
+        application.technologies.add(self.technology)
+
+        response = self.client.get(reverse("works"))
+        content = response.content.decode()
+        overlays = [
+            fragment.partition("</div>")[0]
+            for fragment in content.split('<div class="overlay">')[1:]
+        ]
+        graphic_overlay = next(
+            overlay for overlay in overlays if self.alpha.title in overlay
+        )
+        web_overlay = next(
+            overlay for overlay in overlays if application.title in overlay
+        )
+
+        self.assertIn("Branding", graphic_overlay)
+        self.assertNotIn("Graphic Design", graphic_overlay)
+        self.assertNotIn(self.tag.name, graphic_overlay)
+        self.assertNotIn(self.second_tag.name, graphic_overlay)
+        self.assertNotIn(self.technology.name, graphic_overlay)
+
+        graphic_classification = graphic_overlay.split(
+            '<p class="project-card-classification">', 1
+        )[1].split("</p>", 1)[0]
+        self.assertEqual(graphic_classification.count("<a "), 1)
+
+        self.assertIn("Web Application", web_overlay)
+        self.assertNotIn("Web Development", web_overlay)
+        self.assertNotIn(self.tag.name, web_overlay)
+        self.assertNotIn(self.technology.name, web_overlay)
+        web_classification = web_overlay.split(
+            '<p class="project-card-classification">', 1
+        )[1].split("</p>", 1)[0]
+        self.assertEqual(web_classification.count("<a "), 1)
+        self.assertNotContains(response, 'class="project-tags"')
+        self.assertNotContains(
+            response,
+            f'href="{reverse("tag_detail", args=[self.tag.slug])}"',
+        )
+        self.assertIn(
+            f'href="{reverse("project_detail", args=[application.slug])}"',
+            web_overlay,
+        )
+        self.assertIn("View Project", web_overlay)
 
     def test_works_excludes_drafts(self):
         response = self.client.get(reverse("works"))
         self.assertContains(response, self.alpha.title)
         self.assertNotContains(response, self.draft.title)
 
-    def test_discipline_page_lists_only_published_projects(self):
+    def test_category_page_lists_only_published_projects(self):
         response = self.client.get(
-            reverse("discipline_detail", args=[self.graphic.slug])
+            reverse("category_detail", args=[self.graphic.slug])
         )
         self.assertContains(response, self.alpha.title)
         self.assertContains(response, self.beta.title)
         self.assertNotContains(response, self.gamma.title)
         self.assertNotContains(response, self.draft.title)
 
-    def test_category_page_lists_only_matching_published_projects(self):
+    def test_project_type_page_lists_only_matching_published_projects(self):
         response = self.client.get(
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             )
         )
@@ -373,10 +979,10 @@ class ProjectBrowsingTests(BaseDataTestCase):
         self.assertNotContains(response, self.beta.title)
         self.assertNotContains(response, self.draft.title)
 
-    def test_category_outside_discipline_returns_404(self):
+    def test_project_type_outside_category_returns_404(self):
         response = self.client.get(
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.web.slug, self.branding.slug],
             )
         )
@@ -392,8 +998,10 @@ class ProjectBrowsingTests(BaseDataTestCase):
 
     def test_unknown_taxonomy_paths_return_404(self):
         for url in (
-            reverse("discipline_detail", args=["missing"]),
-            reverse("category_detail", args=[self.graphic.slug, "missing"]),
+            reverse("category_detail", args=["missing"]),
+            reverse(
+                "project_type_detail", args=[self.graphic.slug, "missing"]
+            ),
             reverse("tag_detail", args=["missing"]),
         ):
             with self.subTest(url=url):
@@ -438,7 +1046,12 @@ class ProjectBrowsingTests(BaseDataTestCase):
         self.assertContains(response, "No projects match your search.")
 
     def test_invalid_taxonomy_query_values_show_empty_state(self):
-        for key in ("discipline", "category", "tag"):
+        expected_labels = {
+            "category": "category",
+            "project_type": "project type",
+            "tag": "tag",
+        }
+        for key, label in expected_labels.items():
             with self.subTest(key=key):
                 response = self.client.get(
                     reverse("works"), {key: "missing"}
@@ -448,26 +1061,26 @@ class ProjectBrowsingTests(BaseDataTestCase):
                 self.assertContains(
                     response, "No projects match the selected filters."
                 )
-                self.assertContains(response, f"Unknown {key}: missing")
+                self.assertContains(response, f"Unknown {label}: missing")
 
-    def test_search_combines_with_discipline(self):
+    def test_search_combines_with_category(self):
         response = self.client.get(
-            reverse("discipline_detail", args=[self.graphic.slug]),
+            reverse("category_detail", args=[self.graphic.slug]),
             {"q": "summarytoken"},
         )
         self.assertContains(response, self.alpha.title)
         self.assertNotContains(response, self.beta.title)
 
         response = self.client.get(
-            reverse("discipline_detail", args=[self.graphic.slug]),
+            reverse("category_detail", args=[self.graphic.slug]),
             {"q": "Gamma"},
         )
         self.assertEqual(response.context["result_count"], 0)
 
-    def test_search_combines_with_category(self):
+    def test_search_combines_with_project_type(self):
         response = self.client.get(
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
             {"q": "processtoken"},
@@ -477,7 +1090,7 @@ class ProjectBrowsingTests(BaseDataTestCase):
 
         response = self.client.get(
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
             {"q": "Beta"},
@@ -496,24 +1109,32 @@ class ProjectBrowsingTests(BaseDataTestCase):
         )
         self.assertEqual(response.context["result_count"], 0)
 
-    def test_discipline_and_tag_query_filters_combine(self):
+    def test_project_type_and_tag_query_filters_combine(self):
         response = self.client.get(
             reverse("works"),
-            {"discipline": self.graphic.slug, "tag": self.tag.slug},
+            {"category": self.graphic.slug, "tag": self.tag.slug},
         )
         self.assertContains(response, self.alpha.title)
         self.assertNotContains(response, self.beta.title)
 
         response = self.client.get(
             reverse("works"),
-            {"discipline": self.web.slug, "tag": self.tag.slug},
+            {"category": self.web.slug, "tag": self.tag.slug},
         )
         self.assertEqual(response.context["result_count"], 0)
+
+    def test_legacy_filter_parameters_still_resolve_to_new_taxonomy(self):
+        response = self.client.get(
+            reverse("works"),
+            {"discipline": self.graphic.slug, "category": self.branding.slug},
+        )
+        self.assertContains(response, self.alpha.title)
+        self.assertNotContains(response, self.beta.title)
 
     def test_category_and_tag_query_filters_combine(self):
         response = self.client.get(
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
             {"tag": self.tag.slug},
@@ -522,7 +1143,7 @@ class ProjectBrowsingTests(BaseDataTestCase):
 
         response = self.client.get(
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
             {"tag": self.poster_tag.slug},
@@ -532,12 +1153,13 @@ class ProjectBrowsingTests(BaseDataTestCase):
     def test_works_renders_data_driven_filter_controls(self):
         response = self.client.get(reverse("works"))
         self.assertContains(response, 'name="q"')
-        self.assertContains(response, 'name="discipline"')
         self.assertContains(response, 'name="category"')
+        self.assertContains(response, 'name="project_type"')
         self.assertContains(response, 'name="tag"')
         self.assertContains(response, self.graphic.slug)
         self.assertContains(response, self.branding.slug)
         self.assertContains(response, self.tag.slug)
+        self.assertNotContains(response, "Discipline")
         self.assertNotContains(response, "data-filter=")
 
     def test_result_count_and_clear_filters_are_rendered(self):
@@ -548,23 +1170,23 @@ class ProjectBrowsingTests(BaseDataTestCase):
 
     def test_clear_filters_link_resets_to_all_works(self):
         response = self.client.get(
-            reverse("discipline_detail", args=[self.graphic.slug]),
+            reverse("category_detail", args=[self.graphic.slug]),
             {"q": "Alpha"},
         )
         self.assertContains(response, f'href="{reverse("works")}"')
 
-    def test_detail_links_to_taxonomy_pages(self):
+    def test_detail_links_to_category_and_project_type_pages(self):
         response = self.client.get(
             reverse("project_detail", args=[self.alpha.slug])
         )
         self.assertContains(
             response,
-            reverse("discipline_detail", args=[self.graphic.slug]),
+            reverse("category_detail", args=[self.graphic.slug]),
         )
         self.assertContains(
             response,
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
         )
@@ -585,8 +1207,25 @@ class EmptyProjectListTests(BaseDataTestCase):
 
 class AdminConfigurationTests(BaseDataTestCase):
     def test_all_models_are_registered(self):
-        for model in (Discipline, Category, Tag, Technology, Project, ProjectImage):
+        for model in (
+            Category,
+            ProjectType,
+            PortfolioProfile,
+            Tag,
+            Technology,
+            Project,
+            ProjectImage,
+        ):
             self.assertIn(model, admin.site._registry)
+
+    def test_classification_admin_supports_search_and_ordering(self):
+        category_admin = admin.site._registry[Category]
+        project_type_admin = admin.site._registry[ProjectType]
+        self.assertIn("name", category_admin.search_fields)
+        self.assertIn("category", project_type_admin.list_filter)
+        self.assertIn("name", project_type_admin.search_fields)
+        self.assertIn("category__name", project_type_admin.search_fields)
+        self.assertIn("slug", project_type_admin.list_display)
 
     def test_project_admin_includes_gallery_inline(self):
         project_admin = admin.site._registry[Project]
@@ -594,7 +1233,7 @@ class AdminConfigurationTests(BaseDataTestCase):
             any(inline.model is ProjectImage for inline in project_admin.inlines)
         )
 
-    def test_admin_form_rejects_category_discipline_mismatch(self):
+    def test_admin_form_rejects_project_type_category_mismatch(self):
         request = RequestFactory().get("/admin/")
         request.user = get_user_model().objects.create_superuser(
             username="admin", email="admin@example.com", password="password"
@@ -605,14 +1244,14 @@ class AdminConfigurationTests(BaseDataTestCase):
                 "title": "Admin Mismatch",
                 "slug": "admin-mismatch",
                 "description": "Description.",
-                "discipline": self.graphic.pk,
-                "category": self.websites.pk,
+                "category": self.graphic.pk,
+                "project_type": self.websites.pk,
                 "status": Project.Status.DRAFT,
             },
             files={"cover_image": make_image_file()},
         )
         self.assertFalse(form.is_valid())
-        self.assertIn("category", form.errors)
+        self.assertIn("project_type", form.errors)
 
 
 class PaginationTests(BaseDataTestCase):
@@ -658,10 +1297,10 @@ class PaginationTests(BaseDataTestCase):
     def test_pagination_works_on_all_listing_routes(self):
         routes = [
             (reverse("works"), {}),
-            (reverse("discipline_detail", args=[self.graphic.slug]), {}),
+            (reverse("category_detail", args=[self.graphic.slug]), {}),
             (
                 reverse(
-                    "category_detail",
+                    "project_type_detail",
                     args=[self.graphic.slug, self.branding.slug],
                 ),
                 {},
@@ -685,8 +1324,8 @@ class PaginationTests(BaseDataTestCase):
 
     def test_filter_parameters_are_preserved_in_pagination_links(self):
         for params in (
-            {"discipline": self.graphic.slug},
-            {"category": self.branding.slug},
+            {"category": self.graphic.slug},
+            {"category": self.graphic.slug, "project_type": self.branding.slug},
             {"tag": self.tag.slug},
         ):
             with self.subTest(params=params):
@@ -699,7 +1338,8 @@ class PaginationTests(BaseDataTestCase):
     def test_combined_filter_parameters_are_preserved(self):
         params = {
             "q": "Paginated",
-            "discipline": self.graphic.slug,
+            "category": self.graphic.slug,
+            "project_type": self.branding.slug,
             "tag": self.tag.slug,
         }
         response = self.client.get(reverse("works"), params)
@@ -823,9 +1463,9 @@ class NavigationAndCanonicalUrlTests(BaseDataTestCase):
             reverse("works"),
             reverse("about"),
             reverse("project_detail", args=[self.project.slug]),
-            reverse("discipline_detail", args=[self.graphic.slug]),
+            reverse("category_detail", args=[self.graphic.slug]),
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
             reverse("tag_detail", args=[self.tag.slug]),
@@ -838,12 +1478,52 @@ class NavigationAndCanonicalUrlTests(BaseDataTestCase):
     def test_about_page_exposes_contact_anchor(self):
         response = self.client.get(reverse("about"))
         self.assertContains(response, 'id="contact"')
-        self.assertContains(response, 'href="#contact"')
+        self.assertContains(response, 'href="/about/#contact"')
+        self.assertNotContains(response, "Experience &amp; Selected Projects")
+        self.assertNotContains(response, "Resume Screening System")
+        self.assertNotContains(response, "Authentication Hub")
+        self.assertNotContains(response, "Outpatient Management System")
+        self.assertNotContains(response, "Case study in preparation")
 
-    def test_about_page_uses_static_image_urls(self):
+    def test_about_page_uses_creator_portrait_only(self):
         response = self.client.get(reverse("about"))
         self.assertContains(response, "/static/images/mee.png")
-        self.assertContains(response, "/static/images/me2.png")
+        self.assertContains(response, 'class="about-image float-soft fade-right"')
+        self.assertNotContains(response, "/static/images/me2.png")
+        self.assertContains(response, "Meet the creator")
+        self.assertContains(response, "Creative journey")
+        self.assertContains(response, "Skills and tools")
+        self.assertContains(response, "My approach")
+        self.assertContains(response, "Services")
+        self.assertContains(response, "Adobe Photoshop")
+        self.assertContains(response, "Adobe Illustrator")
+        self.assertContains(response, "Python")
+        self.assertContains(response, "Django")
+        self.assertContains(response, "Send an Email")
+        self.assertContains(
+            response,
+            'href="mailto:joshuaaondona3@gmail.com"',
+        )
+        self.assertNotContains(
+            response,
+            '>joshuaaondona3@gmail.com</a>',
+        )
+        self.assertContains(response, "https://wa.me/2349029668725")
+        self.assertContains(response, "Chat on WhatsApp")
+
+    def test_about_page_has_no_contact_form_or_unverified_statistics(self):
+        response = self.client.get(reverse("about"))
+        self.assertNotContains(response, 'class="contact-form"')
+        self.assertNotContains(response, "20+</h3>")
+        self.assertNotContains(response, "10+</h3>")
+        self.assertNotContains(response, "30+</h3>")
+
+    def test_homepage_has_no_personal_portrait(self):
+        response = self.client.get(reverse("home"))
+        self.assertNotContains(response, "/static/images/mee.png")
+        self.assertContains(response, "Distinctive identities.")
+        self.assertContains(response, "Thoughtful digital experiences.")
+        self.assertContains(response, 'id="changing-text"')
 
     def test_listing_uses_canonical_project_and_taxonomy_links(self):
         response = self.client.get(reverse("works"))
@@ -851,16 +1531,9 @@ class NavigationAndCanonicalUrlTests(BaseDataTestCase):
             response, reverse("project_detail", args=[self.project.slug])
         )
         self.assertContains(
-            response, reverse("tag_detail", args=[self.tag.slug])
-        )
-        self.assertContains(
-            response,
-            reverse("discipline_detail", args=[self.graphic.slug]),
-        )
-        self.assertContains(
             response,
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
         )
@@ -875,18 +1548,35 @@ class NavigationAndCanonicalUrlTests(BaseDataTestCase):
         )
         self.assertContains(
             response,
-            reverse("discipline_detail", args=[self.graphic.slug]),
+            reverse("category_detail", args=[self.graphic.slug]),
         )
         self.assertContains(
             response,
             reverse(
-                "category_detail",
+                "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
         )
         self.assertContains(
             response, reverse("tag_detail", args=[self.tag.slug])
         )
+
+    def test_project_detail_has_back_to_projects_link(self):
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug])
+        )
+        self.assertContains(response, "Back to Projects")
+        self.assertContains(
+            response,
+            f'href="{reverse("works")}"',
+        )
+        self.assertContains(response, 'class="project-back-link"')
+
+    def test_project_detail_visuals_use_shared_float_class(self):
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug])
+        )
+        self.assertContains(response, 'class="project-hero-frame float-soft"')
 
     def test_legacy_numeric_route_redirects_to_canonical_slug(self):
         response = self.client.get(
@@ -899,12 +1589,37 @@ class NavigationAndCanonicalUrlTests(BaseDataTestCase):
             target_status_code=200,
         )
 
+    def test_legacy_taxonomy_routes_redirect_to_canonical_urls(self):
+        legacy_category = reverse(
+            "legacy_category_path", args=[self.graphic.slug]
+        )
+        response = self.client.get(legacy_category)
+        self.assertRedirects(
+            response,
+            reverse("category_detail", args=[self.graphic.slug]),
+            status_code=301,
+            target_status_code=200,
+        )
+
+        legacy_project_type = reverse(
+            "legacy_project_type_path",
+            args=[self.graphic.slug, self.branding.slug],
+        )
+        response = self.client.get(legacy_project_type)
+        self.assertRedirects(
+            response,
+            reverse(
+                "project_type_detail",
+                args=[self.graphic.slug, self.branding.slug],
+            ),
+            status_code=301,
+            target_status_code=200,
+        )
+
     def test_homepage_only_script_is_guarded_on_other_pages(self):
         home = self.client.get(reverse("home"))
         works = self.client.get(reverse("works"))
-        self.assertContains(home, 'id="changing-text"')
+        self.assertContains(home, 'class="home-hero"')
         self.assertNotContains(works, 'id="changing-text"')
-        self.assertContains(
-            works, 'document.getElementById("changing-text")'
-        )
-        self.assertContains(works, "if (changingText)")
+        self.assertContains(home, "js/main.js")
+        self.assertContains(works, "js/main.js")

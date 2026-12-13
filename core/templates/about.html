@@ -1,169 +1,119 @@
 {% extends 'base.html' %}
 {% load static %}
+
+{% block title %}About | Chivalry Concepts{% endblock %}
+{% block meta_description %}Learn about Chivalry Concepts and Aondona Joshua, the designer and developer behind the studio.{% endblock %}
+{% block body_class %}page-about{% endblock %}
+
 {% block content %}
-
-<!-- =========================
-   1. ABOUT INTRO
-========================= -->
-</br></br>
-
-<section class="about-intro">
-
-    <div class="about-container">
-
-        <!-- TEXT -->
-        <div class="about-text fade-left">
-            <h2 class="section-title">About Me</h2>
-
-            <p>
-            I’m Aondona Joshua, a creative designer and developer focused on building bold, modern and impactful digital experiences.
-
-            I specialize in branding, flyer design and web interfaces that not only look good but communicate clearly and effectively.
-
-            My approach combines creativity with structure — every design I create is intentional, clean, and built to stand out in a crowded space.
-
-            Beyond design, I also bring ideas to life through code, allowing me to bridge the gap between visual design and real-world functionality.
-            </p></br></br></br></br>
-
-            <a href="#contact" class="btn">Hire Me</a>
-        </div>
-
-        <!-- IMAGE -->
-        <div class="about-image fade-right">
-            <img src="{% static 'images/mee.png' %}" alt="Aondona Joshua">
-        </div>
-
+<section class="about-profile" aria-labelledby="about-heading">
+  <div class="about-profile-grid">
+    <div class="about-profile-copy fade-left">
+      <p class="section-kicker">Meet the creator</p>
+      <h1 class="section-title" id="about-heading">Aondona Joshua</h1>
+      <p class="about-profile-lead">Designer and developer behind Chivalry Concepts.</p>
+      <p>I work across graphic design and web development, bringing visual identity and digital implementation into one considered practice. Chivalry Concepts is the name for the brand and studio work I create under.</p>
+      <div class="about-profile-actions">
+        <a href="https://wa.me/2349029668725" target="_blank" rel="noopener noreferrer" class="btn">Start a Conversation</a>
+        {% if profile.resume %}
+        <a href="{% url 'resume_download' %}" class="btn btn-outline">Download Resume</a>
+        {% endif %}
+      </div>
     </div>
-
+    <div class="about-image float-soft fade-right">
+      <img src="{% static 'images/mee.png' %}" alt="Aondona Joshua, designer and developer behind Chivalry Concepts">
+    </div>
+  </div>
 </section>
 
-
-<!-- =========================
-   2. SKILLS
-========================= -->
-<section class="skills">
-
-    <h2 class="section-title">My Skills</h2>
-
-    <div class="skills-container">
-
-        <div class="skill">
-            <p>Brand Identity Design</p>
-            <div class="bar"><span style="width:85%"></span></div>
-        </div>
-
-        <div class="skill">
-            <p>Flyer & Poster Design</p>
-            <div class="bar"><span style="width:90%"></span></div>
-        </div>
-
-        <div class="skill">
-            <p>Social Media Design</p>
-            <div class="bar"><span style="width:80%"></span></div>
-        </div>
-
-        <div class="skill">
-            <p>Mockup & Presentation</p>
-            <div class="bar"><span style="width:75%"></span></div>
-        </div>
-    </div>
-
-    <!-- STATS -->
-    <div class="stats">
-        <div><h3>20+</h3><p>Projects</p></div>
-        <div><h3>10+</h3><p>Partners</p></div>
-        <div><h3>30+</h3><p>Clients</p></div>
-    </div>
-
+<section class="about-journey" aria-labelledby="journey-heading">
+  <div class="about-narrow">
+    <p class="section-kicker fade-up">Creative journey</p>
+    <h2 class="section-title fade-up" id="journey-heading">One practice, two connected disciplines.</h2>
+    <p class="fade-up">My work combines visual communication with digital development. The graphic design side focuses on clear identity, promotional artwork and presentation. The web development side builds on that foundation through structured, responsive and usable experiences.</p>
+  </div>
 </section>
 
-
-<!-- =========================
-   3. SERVICES
-========================= -->
-<section class="services">
-
-    <h2 class="section-title">My Services</h2>
-    <p class="section-subtext">
-       I create unique and memorable brand visuals including logos,
-        color systems and brand guidelines that help businesses stand out.
-    </p>
-
-    <div class="services-grid">
-
-        <div class="service-card">
-            <h3>Flyer & Promotional Design</h3>
-    <p>
-        High-impact flyers and posters designed to grab attention,
-        communicate clearly and drive engagement.
-    </p>
-        </div>
-
-        <div class="service-card">
-            <h3>Social Media Design</h3>
-    <p>
-        Modern and consistent social media visuals that strengthen
-        your brand presence across platforms.
-    </p>
-        </div>
-
-        <div class="service-card">
-           <h3>Brand Mockups & Presentation</h3>
-    <p>
-        Professional mockups that showcase your brand in real-world
-        scenarios for stronger visual impact.
-    </p>
-        </div>
-
-    </div>
-
+<section class="about-skills" aria-labelledby="skills-heading">
+  <div class="about-narrow about-section-head">
+    <p class="section-kicker fade-up">Skills and tools</p>
+    <h2 class="section-title fade-up" id="skills-heading">Tools for design and build.</h2>
+  </div>
+  <div class="about-skills-grid">
+    <article class="about-skill-group fade-up">
+      <p class="about-skill-label">Design tools</p>
+      <ul>
+        <li>Adobe Photoshop</li>
+        <li>Adobe Illustrator</li>
+      </ul>
+    </article>
+    <article class="about-skill-group fade-up delay-1">
+      <p class="about-skill-label">Frontend development</p>
+      <ul>
+        <li>HTML</li>
+        <li>CSS</li>
+        <li>JavaScript</li>
+      </ul>
+    </article>
+    <article class="about-skill-group fade-up delay-2">
+      <p class="about-skill-label">Backend development</p>
+      <ul>
+        <li>Python</li>
+        <li>Django</li>
+      </ul>
+    </article>
+  </div>
 </section>
 
-
-<section class="about-intro" id="contact">
-
-    <div class="about-container">
-
-         <div class="about-image fade-left">
-            <img src="{% static 'images/me2.png' %}" alt="Aondona Joshua">
-        </div>
-
-
-        <!-- TEXT -->
-        <div class="about-text">
-            
-           <div class="contact-content fade-right">
-
-            <h2 class="section-title">Let’s Work Together</h2>
-            <p class="contact-text">
-                Have a project in mind? Let’s create something amazing together.
-            </p></br></br></br>
-
-            <!-- FORM -->
-            <form class="contact-form">
-                <input type="text" placeholder="Your Name" required>
-                <input type="email" placeholder="Your Email" required>
-                <textarea placeholder="Your Message" rows="5" required></textarea>
-                <button type="submit" class="btn">Send Message</button>
-            </form>
-
-            <!-- QUICK CONTACT -->
-            <div class="contact-actions">
-    <a href="https://wa.me/2349029668725" target="_blank" rel="noopener noreferrer" class="action-btn whatsapp">
-         Chat on WhatsApp
-    </a>
-
-</div>
-
-        </div>
-
-        </div>
-
-        <!-- IMAGE -->
-       
-    </div>
-
+<section class="about-approach" aria-labelledby="approach-heading">
+  <div class="about-narrow about-section-head">
+    <p class="section-kicker fade-up">My approach</p>
+    <h2 class="section-title fade-up" id="approach-heading">Understand. Plan. Create. Refine.</h2>
+  </div>
+  <ol class="about-process">
+    <li class="fade-up"><span>01</span><h3>Understand</h3><p>Clarify the purpose, audience and requirements behind the work.</p></li>
+    <li class="fade-up delay-1"><span>02</span><h3>Plan</h3><p>Define the structure, visual direction and practical details.</p></li>
+    <li class="fade-up delay-2"><span>03</span><h3>Create</h3><p>Develop the identity or interface with attention to clarity and consistency.</p></li>
+    <li class="fade-up delay-3"><span>04</span><h3>Refine</h3><p>Review, adjust and finish the work with the original goal in view.</p></li>
+  </ol>
 </section>
 
+<section class="about-services" aria-labelledby="services-heading">
+  <div class="about-narrow about-section-head">
+    <p class="section-kicker fade-up">Services</p>
+    <h2 class="section-title fade-up" id="services-heading">Ways to work together.</h2>
+  </div>
+  <div class="about-services-grid">
+    <article class="service-card fade-up">
+      <p class="about-skill-label">Graphic Design</p>
+      <h3>Brand Identity</h3>
+      <p>Logo, identity and brand presentation work with a consistent visual system.</p>
+      <a class="discipline-link" href="{% url 'category_detail' 'graphic-design' %}">Explore graphic design <span aria-hidden="true">→</span></a>
+    </article>
+    <article class="service-card fade-up delay-1">
+      <p class="about-skill-label">Graphic Design</p>
+      <h3>Campaign and Flyer Design</h3>
+      <p>Promotional layouts and visual assets designed for clear communication.</p>
+      <a class="discipline-link" href="{% url 'works' %}">View selected work <span aria-hidden="true">→</span></a>
+    </article>
+    <article class="service-card fade-up delay-2">
+      <p class="about-skill-label">Web Development</p>
+      <h3>Websites and Interfaces</h3>
+      <p>Responsive, structured web experiences built around useful and accessible presentation.</p>
+      <a class="discipline-link" href="{% url 'category_detail' 'web-development' %}">Explore web development <span aria-hidden="true">→</span></a>
+    </article>
+  </div>
+</section>
 
+<section class="about-contact" id="contact" aria-labelledby="contact-heading">
+  <div class="about-narrow about-contact-inner">
+    <p class="section-kicker fade-up">Contact</p>
+    <h2 class="section-title fade-up" id="contact-heading">Let&#39;s work together.</h2>
+    <p class="fade-up">Share a project, a brief or an idea. I can help with the visual, the digital, or both.</p>
+    <div class="about-contact-actions fade-up">
+      <a href="https://wa.me/2349029668725" target="_blank" rel="noopener noreferrer" class="btn">Chat on WhatsApp</a>
+      <a href="mailto:joshuaaondona3@gmail.com" class="btn btn-outline">Send an Email</a>
+    </div>
+  </div>
+</section>
 {% endblock %}

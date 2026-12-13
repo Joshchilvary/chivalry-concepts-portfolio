@@ -2,6 +2,9 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
 
+from .storage import get_resume_storage
+from .validators import validate_pdf_upload
+
 
 def _unique_slug(model, value, *, instance_pk=None, max_length=220, filters=None):
     """Return a unique slug for ``model``, adding -2, -3, ... on collision."""
@@ -20,7 +23,7 @@ def _unique_slug(model, value, *, instance_pk=None, max_length=220, filters=None
     return slug
 
 
-class Discipline(models.Model):
+class Category(models.Model):
     name = models.CharField(max_length=100, unique=True)
     slug = models.SlugField(max_length=120, unique=True, blank=True)
     description = models.TextField(blank=True)
@@ -35,14 +38,14 @@ class Discipline(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = _unique_slug(
-                Discipline, self.name, instance_pk=self.pk, max_length=120
+                Category, self.name, instance_pk=self.pk, max_length=120
             )
         super().save(*args, **kwargs)
 
 
-class Category(models.Model):
-    discipline = models.ForeignKey(
-        Discipline, on_delete=models.PROTECT, related_name="categories"
+class ProjectType(models.Model):
+    category = models.ForeignKey(
+        Category, on_delete=models.PROTECT, related_name="project_types"
     )
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=120, blank=True)
@@ -51,10 +54,12 @@ class Category(models.Model):
 
     class Meta:
         ordering = ("order", "name")
+        verbose_name = "project type"
+        verbose_name_plural = "project types"
         constraints = [
             models.UniqueConstraint(
-                fields=("discipline", "slug"),
-                name="uniq_category_discipline_slug",
+                fields=("category", "slug"),
+                name="uniq_projecttype_category_slug",
             )
         ]
 
@@ -62,13 +67,13 @@ class Category(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
-        if not self.slug and self.discipline_id:
+        if not self.slug and self.category_id:
             self.slug = _unique_slug(
-                Category,
+                ProjectType,
                 self.name,
                 instance_pk=self.pk,
                 max_length=120,
-                filters={"discipline_id": self.discipline_id},
+                filters={"category_id": self.category_id},
             )
         super().save(*args, **kwargs)
 
@@ -114,23 +119,51 @@ class Project(models.Model):
         DRAFT = "draft", "Draft"
         PUBLISHED = "published", "Published"
 
+    class CoverPosition(models.TextChoices):
+        CENTER = "center", "Center"
+        TOP = "top", "Top"
+        BOTTOM = "bottom", "Bottom"
+        LEFT = "left", "Left"
+        RIGHT = "right", "Right"
+
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
     summary = models.CharField(max_length=300, blank=True)
     description = models.TextField()
-    discipline = models.ForeignKey(
-        Discipline, on_delete=models.PROTECT, related_name="projects"
-    )
     category = models.ForeignKey(
         Category, on_delete=models.PROTECT, related_name="projects"
+    )
+    project_type = models.ForeignKey(
+        ProjectType, on_delete=models.PROTECT, related_name="projects"
     )
     tags = models.ManyToManyField(Tag, blank=True, related_name="projects")
     technologies = models.ManyToManyField(
         Technology, blank=True, related_name="projects"
     )
-    cover_image = models.ImageField(upload_to="projects/")
+    cover_image = models.ImageField(
+        upload_to="projects/",
+        help_text=(
+            "Recommended: 1600 x 1200 pixels, 4:3 landscape, WebP or JPEG, "
+            "about 500 KB or less. Used in project cards and featured work."
+        ),
+    )
+    cover_image_position = models.CharField(
+        max_length=10,
+        choices=CoverPosition.choices,
+        default=CoverPosition.CENTER,
+        blank=True,
+        help_text="Adjusts the 4:3 card crop without changing the original image.",
+    )
     featured = models.BooleanField(default=False)
     design_process = models.TextField(blank=True)
+    challenge = models.TextField(blank=True)
+    role = models.TextField(blank=True)
+    solution = models.TextField(blank=True)
+    features = models.TextField(blank=True)
+    outcome = models.TextField(blank=True)
+    project_date = models.DateField(blank=True, null=True)
+    client = models.CharField(max_length=200, blank=True)
+    duration = models.CharField(max_length=100, blank=True)
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.DRAFT
     )
@@ -153,13 +186,13 @@ class Project(models.Model):
 
     def clean(self):
         super().clean()
-        if self.category_id and self.discipline_id:
-            if self.category.discipline_id != self.discipline_id:
+        if self.category_id and self.project_type_id:
+            if self.project_type.category_id != self.category_id:
                 raise ValidationError(
                     {
-                        "category": (
-                            "The selected category does not belong to the "
-                            "selected discipline."
+                        "project_type": (
+                            "The selected project type does not belong to the "
+                            "selected category."
                         )
                     }
                 )
@@ -192,3 +225,30 @@ class ProjectImage(models.Model):
 
     def __str__(self):
         return self.caption or f"Image for {self.project.title}"
+
+
+class PortfolioProfile(models.Model):
+    resume = models.FileField(
+        upload_to="resumes/",
+        storage=get_resume_storage,
+        blank=True,
+        validators=[validate_pdf_upload],
+        help_text="Upload a PDF resume. Replacing this file replaces the public resume.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "public portfolio profile"
+        verbose_name_plural = "public portfolio profile"
+
+    def __str__(self):
+        return "Public portfolio profile"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
