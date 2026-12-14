@@ -1,8 +1,9 @@
 import os
 import subprocess
 import sys
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
@@ -10,6 +11,7 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -107,6 +109,86 @@ class DeploymentSettingsTests(SimpleTestCase):
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class EnsureAdminCommandTests(SimpleTestCase):
+    def run_command(self, environment):
+        output = StringIO()
+        with patch.dict(os.environ, environment, clear=True):
+            call_command("ensure_admin", stdout=output, stderr=output)
+        return output.getvalue()
+
+    @patch("core.management.commands.ensure_admin.get_user_model")
+    def test_creates_superuser_with_configured_database_manager(self, get_user_model):
+        manager = Mock()
+        manager.filter.return_value.exists.return_value = False
+        model = Mock()
+        model.USERNAME_FIELD = "username"
+        model._default_manager.db_manager.return_value = manager
+        get_user_model.return_value = model
+        password = "do-not-print-this-password"
+
+        output = self.run_command(
+            {
+                "DJANGO_SUPERUSER_USERNAME": "portfolio-admin",
+                "DJANGO_SUPERUSER_EMAIL": "admin@example.test",
+                "DJANGO_SUPERUSER_PASSWORD": password,
+            }
+        )
+
+        model._default_manager.db_manager.assert_called_once_with("default")
+        manager.create_superuser.assert_called_once_with(
+            username="portfolio-admin",
+            email="admin@example.test",
+            password=password,
+        )
+        self.assertNotIn(password, output)
+
+    @patch("core.management.commands.ensure_admin.get_user_model")
+    def test_missing_all_variables_skips_without_database_access(self, get_user_model):
+        output = self.run_command({})
+
+        self.assertIn("skipped", output)
+        get_user_model.assert_not_called()
+
+    def test_partial_configuration_fails_and_does_not_expose_password(self):
+        secret = "private-bootstrap-secret"
+        output = StringIO()
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "DJANGO_SUPERUSER_USERNAME": "portfolio-admin",
+                    "DJANGO_SUPERUSER_PASSWORD": secret,
+                },
+                clear=True,
+            ),
+            self.assertRaisesMessage(CommandError, "Incomplete admin bootstrap"),
+        ):
+            call_command("ensure_admin", stdout=output, stderr=output)
+
+        self.assertNotIn(secret, output.getvalue())
+
+    @patch("core.management.commands.ensure_admin.get_user_model")
+    def test_existing_user_is_not_modified(self, get_user_model):
+        manager = Mock()
+        manager.filter.return_value.exists.return_value = True
+        model = Mock()
+        model.USERNAME_FIELD = "username"
+        model._default_manager.db_manager.return_value = manager
+        get_user_model.return_value = model
+
+        output = self.run_command(
+            {
+                "DJANGO_SUPERUSER_USERNAME": "portfolio-admin",
+                "DJANGO_SUPERUSER_EMAIL": "new-address@example.test",
+                "DJANGO_SUPERUSER_PASSWORD": "never-print-me",
+            }
+        )
+
+        manager.create_superuser.assert_not_called()
+        self.assertIn("already exists", output)
+        self.assertNotIn("never-print-me", output)
 
 
 def make_image_file(name="test.jpg"):
