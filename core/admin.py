@@ -95,7 +95,6 @@ class ProjectAdmin(admin.ModelAdmin):
         "tags__name",
         "technologies__name",
     )
-    autocomplete_fields = ("category", "project_type")
     filter_horizontal = ("tags", "technologies")
     inlines = (ProjectImageInline,)
     readonly_fields = ("cover_preview", "created_at", "updated_at")

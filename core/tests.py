@@ -1315,6 +1315,26 @@ class AdminConfigurationTests(BaseDataTestCase):
             any(inline.model is ProjectImage for inline in project_admin.inlines)
         )
 
+    def test_project_classification_selects_render_all_options(self):
+        request = RequestFactory().get("/admin/")
+        request.user = get_user_model().objects.create_superuser(
+            username="classification-admin",
+            email="admin@example.com",
+            password="password",
+        )
+        form_class = admin.site._registry[Project].get_form(request)
+        form = form_class()
+
+        for field_name, model in (
+            ("category", Category),
+            ("project_type", ProjectType),
+        ):
+            html = str(form[field_name])
+            self.assertNotIn("admin-autocomplete", html)
+            for record in model.objects.all():
+                self.assertIn(f'value="{record.pk}"', html)
+                self.assertIn(str(record), html)
+
     def test_admin_form_rejects_project_type_category_mismatch(self):
         request = RequestFactory().get("/admin/")
         request.user = get_user_model().objects.create_superuser(
