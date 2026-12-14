@@ -61,15 +61,18 @@ def forwards(apps, schema_editor):
     Project = apps.get_model("core", "Project")
     database = schema_editor.connection.alias
 
+    category_defaults = {
+        "graphic-design": ("Graphic Design", 0),
+        "web-development": ("Web Development", 1),
+    }
     categories = {}
     for slug in ("graphic-design", "web-development"):
-        try:
-            categories[slug] = Category.objects.using(database).get(slug=slug)
-        except Category.DoesNotExist as error:
-            raise RuntimeError(
-                "Expected category %r was not found; refusing to seed "
-                "project types." % slug
-            ) from error
+        name, order = category_defaults[slug]
+        category, _ = Category.objects.using(database).get_or_create(
+            slug=slug,
+            defaults={"name": name, "order": order},
+        )
+        categories[slug] = category
 
     inconsistent_projects = []
     for project in Project.objects.using(database).select_related(
