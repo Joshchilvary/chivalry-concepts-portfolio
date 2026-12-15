@@ -713,9 +713,18 @@ section {
   font-family: var(--font-display);
   font-size: clamp(2.8rem, 6vw, 5.2rem);
   font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 0.98;
-  overflow-wrap: anywhere;
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+  color: var(--color-white);
+}
+
+.project-type-label {
+  margin: -0.2rem 0 20px;
+  color: #ff6a00;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .project-summary {
@@ -1096,19 +1105,34 @@ section {
 .project-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 8px 10px;
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.project-tags a {
+.project-tag-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.project-tags a,
+.project-tag-label {
   display: inline-flex;
   padding: 7px 11px;
   border: 1px solid var(--color-border);
   color: #e7c9ad;
   font-size: 0.8rem;
   transition: border-color var(--transition), color var(--transition);
+}
+
+.project-tag-sep {
+  color: #ff6a00;
+  font-size: 0.95rem;
+  line-height: 1;
+  flex: 0 0 auto;
 }
 
 .project-tags a:hover,
@@ -1787,6 +1811,33 @@ section {
   display: grid;
   gap: 8px;
   color: var(--color-text);
+}
+
+.about-tool-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.about-tool-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.about-tool-icon {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  display: block;
+  object-fit: contain;
+}
+
+.about-tool-name {
+  color: var(--color-text);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 .about-process {
   display: grid;
@@ -2932,7 +2983,7 @@ html:not(.js) .nav-menu {
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(1.5rem, 3vw, 2.5rem);
+  gap: 3rem clamp(1.5rem, 3vw, 2.5rem);
 }
 .home-project-card { min-width: 0; }
 .home-project-media {
@@ -2986,7 +3037,7 @@ html:not(.js) .nav-menu {
 .home-project-media:focus-visible .home-project-media-overlay {
   opacity: 1;
 }
-.home-project-meta { padding: 1.25rem 0.15rem 0; }
+.home-project-meta { padding: 1.5rem 0.15rem 0; }
 .home-project-type {
   font-size: 0.67rem;
   font-weight: 700;
@@ -3254,13 +3305,16 @@ html:not(.js) .nav-menu {
   }
   .home-hero-title { font-size: clamp(2.6rem, 11vw, 4.2rem); }
   .home-hero-line-accent { font-size: 0.9em; }
-  .home-hero-actions { flex-direction: column; align-items: flex-start; }
+  .home-hero-actions { flex-direction: column; align-items: center; justify-content: center; }
   .home-hero-actions .btn { width: 100%; max-width: 320px; }
   .home-hero-visual { width: 100%; max-width: 420px; }
   .home-scroll-cue { display: none; }
-  .discipline-grid,
+  .discipline-grid {
+    grid-template-columns: 1fr;
+  }
   .home-project-grid {
     grid-template-columns: 1fr;
+    row-gap: 52px;
   }
   .discipline-media { aspect-ratio: 4 / 4.6; }
   .home-capabilities-grid {

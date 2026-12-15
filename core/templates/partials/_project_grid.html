@@ -11,7 +11,7 @@
                     <a href="{% url 'project_type_detail' project.category.slug project.project_type.slug %}">{{ project.project_type.name }}</a>
                 </p>
 
-                <a href="{% url 'project_detail' project.slug %}" class="view-btn" aria-label="View project: {{ project.title }}">View Project</a>
+                <a href="{% url 'project_detail' project.slug %}?source=work" class="view-btn" aria-label="View project: {{ project.title }}">View Project</a>
             </div>
         </div>
         {% endfor %}

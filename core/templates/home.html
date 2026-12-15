@@ -48,7 +48,7 @@
   <div class="home-section-head home-section-head-row">
     <div>
       <p class="section-kicker fade-up">Selected work</p>
-      <h2 class="section-title home-section-title fade-up delay-1" id="featured-heading">Selected projects.</h2>
+      <h2 class="section-title home-section-title fade-up delay-1" id="featured-heading">Selected Work.</h2>
     </div>
     <a class="home-section-link fade-up delay-2" href="{% url 'works' %}">
       <span>View all work</span>
@@ -59,15 +59,15 @@
   <div class="home-project-grid">
     {% for project in featured_projects %}
     <article class="home-project-card float-soft fade-up">
-      <a class="home-project-media" href="{% url 'project_detail' project.slug %}">
-        <img src="{{ project.cover_image.url }}" alt="{{ project.title }} — {{ project.project_type }} by Chivalry Concepts" loading="lazy" decoding="async" style="object-position: {{ project.cover_image_position|default:'center' }};">
+      <a class="home-project-media" href="{% url 'project_detail' project.slug %}?source=home">
+        <img src="{{ project.cover_image.url }}" alt="{{ project.title }} - {{ project.project_type }} by Chivalry Concepts" loading="lazy" decoding="async" style="object-position: {{ project.cover_image_position|default:'center' }};">
         <div class="home-project-media-overlay" aria-hidden="true">
           <span class="home-project-view">View project</span>
         </div>
       </a>
       <div class="home-project-meta">
-        <p class="home-project-type">{{ project.category.name }} <span class="meta-sep" aria-hidden="true">/</span> {{ project.project_type.name }}</p>
-        <h3 class="home-project-title"><a href="{% url 'project_detail' project.slug %}">{{ project.title }}</a></h3>
+        <p class="home-project-type">{{ project.project_type.name }}</p>
+        <h3 class="home-project-title"><a href="{% url 'project_detail' project.slug %}?source=home">{{ project.title }}</a></h3>
       </div>
     </article>
     {% empty %}

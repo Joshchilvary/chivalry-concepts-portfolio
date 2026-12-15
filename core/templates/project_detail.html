@@ -7,20 +7,23 @@
 <section class="project-intro" aria-labelledby="project-title">
     <div class="container project-intro-container">
         <nav class="project-back-nav" aria-label="Project navigation">
+            {% if project_source == 'home' %}
+            <a class="project-back-link" href="{% url 'home' %}">
+                <span aria-hidden="true">&larr;</span>
+                <span>Back to Home</span>
+            </a>
+            {% else %}
             <a class="project-back-link" href="{% url 'works' %}">
                 <span aria-hidden="true">&larr;</span>
-                <span>Back to Projects</span>
+                <span>Back to Work</span>
             </a>
+            {% endif %}
         </nav>
 
         <div class="project-intro-grid">
             <div class="project-intro-copy">
-                <p class="project-classification">
-                    <a href="{% url 'category_detail' project.category.slug %}">{{ project.category.name }}</a>
-                    <span aria-hidden="true">/</span>
-                    <a href="{% url 'project_type_detail' project.category.slug project.project_type.slug %}">{{ project.project_type.name }}</a>
-                </p>
                 <h1 id="project-title">{{ project.title }}</h1>
+                <p class="project-type-label">{{ project.project_type.name }}</p>
                 <p class="project-summary">{{ project.summary|default:project.description|truncatechars:260 }}</p>
 
                 {% if project.live_url or project.github_url %}
@@ -203,7 +206,9 @@
             <p class="project-fact-label">Topics</p>
             <ul class="project-tags" aria-label="Project tags">
                 {% for tag in tags %}
-                <li><a href="{% url 'tag_detail' tag.slug %}">{{ tag.name }}</a></li>
+                <li class="project-tag-item">
+                    <span class="project-tag-label">{{ tag.name }}</span>{% if not forloop.last %}<span class="project-tag-sep" aria-hidden="true">&middot;</span>{% endif %}
+                </li>
                 {% endfor %}
             </ul>
         </div>
@@ -232,14 +237,14 @@
 {% if related_projects %}
 <section class="project-related" aria-labelledby="related-heading">
     <div class="container">
-        <h2 class="section-title" id="related-heading">Related Projects</h2>
+        <h2 class="section-title" id="related-heading">Related Work</h2>
         <div class="related-project-grid">
             {% for related in related_projects %}
             <article class="related-project-card">
-                <a href="{% url 'project_detail' related.slug %}">
+                <a href="{% url 'project_detail' related.slug %}?source={{ project_source }}">
                     <img src="{{ related.cover_image.url }}" alt="{{ related.title }} cover image" loading="lazy" style="object-position: {{ related.cover_image_position|default:'center' }};">
                     <div class="related-project-meta">
-                        <p>{{ related.category.name }} / {{ related.project_type.name }}</p>
+                        <p>{{ related.project_type.name }}</p>
                         <h3>{{ related.title }}</h3>
                     </div>
                 </a>

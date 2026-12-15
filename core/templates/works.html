@@ -8,7 +8,7 @@
 
 <section class="works-hero">
     <p class="section-kicker">Selected Work</p>
-    <h1 class="section-title">{{ page_title }}</h1>
+    <h1 class="section-title">{% if request.path == '/works/' %}My Work{% else %}{{ page_title }}{% endif %}</h1>
 
     {% include 'partials/_filter_bar.html' %}
 </section>

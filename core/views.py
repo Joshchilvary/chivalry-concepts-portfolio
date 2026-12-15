@@ -24,6 +24,8 @@ def project_detail(request, slug):
         slug=slug,
         status=Project.Status.PUBLISHED,
     )
+    source = request.GET.get("source", "")
+    project_source = source if source in ("home", "work") else "work"
     related_projects = (
         Project.objects.filter(
             status=Project.Status.PUBLISHED,
@@ -37,7 +39,11 @@ def project_detail(request, slug):
     return render(
         request,
         "project_detail.html",
-        {"project": project, "related_projects": related_projects},
+        {
+            "project": project,
+            "related_projects": related_projects,
+            "project_source": project_source,
+        },
     )
 
 

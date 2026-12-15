@@ -688,7 +688,7 @@ class ProjectVisibilityTests(BaseDataTestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(
             response,
-            reverse("project_detail", args=[self.published.slug]),
+            f'{reverse("project_detail", args=[self.published.slug])}?source=home',
         )
         self.assertNotContains(
             response,
@@ -699,7 +699,7 @@ class ProjectVisibilityTests(BaseDataTestCase):
         response = self.client.get(reverse("works"))
         self.assertContains(
             response,
-            reverse("project_detail", args=[self.published.slug]),
+            f'{reverse("project_detail", args=[self.published.slug])}?source=work',
         )
         self.assertNotContains(
             response,
@@ -794,8 +794,8 @@ class ProjectDetailPresentationTests(BaseDataTestCase):
         )
         content = response.content.decode()
         self.assertContains(response, "A concise case study summary.")
-        self.assertContains(response, self.graphic.name)
         self.assertContains(response, self.branding.name)
+        self.assertNotContains(response, f"{self.graphic.name} / {self.branding.name}")
         self.assertContains(response, self.tag.name)
         self.assertContains(response, self.technology.name)
         self.assertContains(response, "Research, design and delivery.")
@@ -1031,7 +1031,7 @@ class ProjectBrowsingTests(BaseDataTestCase):
             f'href="{reverse("tag_detail", args=[self.tag.slug])}"',
         )
         self.assertIn(
-            f'href="{reverse("project_detail", args=[application.slug])}"',
+            f'href="{reverse("project_detail", args=[application.slug])}?source=work"',
             web_overlay,
         )
         self.assertIn("View Project", web_overlay)
@@ -1257,22 +1257,24 @@ class ProjectBrowsingTests(BaseDataTestCase):
         )
         self.assertContains(response, f'href="{reverse("works")}"')
 
-    def test_detail_links_to_category_and_project_type_pages(self):
+    def test_detail_shows_project_type_but_not_taxonomy_links(self):
         response = self.client.get(
             reverse("project_detail", args=[self.alpha.slug])
         )
-        self.assertContains(
+        self.assertContains(response, 'class="project-type-label"')
+        self.assertContains(response, self.branding.name)
+        self.assertNotContains(
             response,
             reverse("category_detail", args=[self.graphic.slug]),
         )
-        self.assertContains(
+        self.assertNotContains(
             response,
             reverse(
                 "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
         )
-        self.assertContains(
+        self.assertNotContains(
             response, reverse("tag_detail", args=[self.tag.slug])
         )
 
@@ -1644,35 +1646,92 @@ class NavigationAndCanonicalUrlTests(BaseDataTestCase):
             reverse("project_detail_legacy", args=[self.project.pk]),
         )
 
-    def test_detail_uses_canonical_taxonomy_links(self):
+    def test_detail_uses_plain_project_type_without_taxonomy_hierarchy_links(self):
         response = self.client.get(
             reverse("project_detail", args=[self.project.slug])
         )
-        self.assertContains(
+        self.assertContains(response, 'class="project-type-label"')
+        self.assertContains(response, self.branding.name)
+        self.assertNotContains(
             response,
             reverse("category_detail", args=[self.graphic.slug]),
         )
-        self.assertContains(
+        self.assertNotContains(
             response,
             reverse(
                 "project_type_detail",
                 args=[self.graphic.slug, self.branding.slug],
             ),
         )
-        self.assertContains(
+        self.assertNotContains(
             response, reverse("tag_detail", args=[self.tag.slug])
         )
 
-    def test_project_detail_has_back_to_projects_link(self):
+    def test_project_detail_has_back_to_work_link_by_default(self):
         response = self.client.get(
             reverse("project_detail", args=[self.project.slug])
         )
-        self.assertContains(response, "Back to Projects")
+        self.assertContains(response, "Back to Work")
+        self.assertContains(response, f'href="{reverse("works")}"')
+        self.assertContains(response, 'class="project-back-link"')
+
+    def test_project_detail_back_link_uses_home_source(self):
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug]) + "?source=home"
+        )
+        self.assertContains(response, "Back to Home")
+        self.assertContains(response, f'href="{reverse("home")}"')
+        self.assertNotContains(response, "Back to Work")
+
+    def test_project_detail_back_link_defaults_for_invalid_source(self):
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug]) + "?source=evil"
+        )
+        self.assertContains(response, "Back to Work")
+        self.assertContains(response, f'href="{reverse("works")}"')
+        self.assertNotContains(response, "Back to Home")
+
+    def test_related_project_links_preserve_valid_source(self):
+        related = self.create_project(
+            title="Related Case Study",
+            status=Project.Status.PUBLISHED,
+            category=self.graphic,
+            project_type=self.branding,
+        )
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug]) + "?source=home"
+        )
+        self.assertContains(response, "Related Work")
         self.assertContains(
             response,
-            f'href="{reverse("works")}"',
+            f'{reverse("project_detail", args=[related.slug])}?source=home',
         )
-        self.assertContains(response, 'class="project-back-link"')
+
+    def test_detail_tags_are_plain_labels_not_links(self):
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug])
+        )
+        self.assertContains(response, 'class="project-tag-label"')
+        self.assertContains(response, self.tag.name)
+        self.assertNotContains(
+            response,
+            f'href="{reverse("tag_detail", args=[self.tag.slug])}"',
+        )
+
+    def test_detail_shows_title_type_description_order_without_category_hierarchy(self):
+        response = self.client.get(
+            reverse("project_detail", args=[self.project.slug])
+        )
+        content = response.content.decode()
+        self.assertContains(response, 'class="project-type-label"')
+        self.assertContains(response, self.project.project_type.name)
+        self.assertNotContains(response, f"{self.project.category.name} / {self.project.project_type.name}")
+        self.assertNotContains(response, f"{self.project.category.name} <span")
+        title_pos = content.index(f'id="project-title"')
+        type_pos = content.index('class="project-type-label"')
+        summary_pos = content.index('class="project-summary"')
+        self.assertLess(title_pos, type_pos)
+        self.assertLess(type_pos, summary_pos)
 
     def test_project_detail_visuals_use_shared_float_class(self):
         response = self.client.get(
