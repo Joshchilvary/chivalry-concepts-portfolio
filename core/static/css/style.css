@@ -538,6 +538,10 @@ section {
   transition: transform var(--transition-slow), box-shadow var(--transition-slow), border-color var(--transition);
 }
 
+.project-item-media {
+  display: block;
+}
+
 .project-item img {
   width: 100%;
   aspect-ratio: 4 / 3;
@@ -586,6 +590,15 @@ section {
   color: var(--color-white);
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+.overlay h3 a {
+  color: inherit;
+}
+
+.overlay h3 a:hover,
+.overlay h3 a:focus-visible {
+  color: var(--color-accent);
 }
 
 .overlay p {

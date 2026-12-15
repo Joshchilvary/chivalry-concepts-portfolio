@@ -1015,7 +1015,7 @@ class ProjectBrowsingTests(BaseDataTestCase):
         graphic_classification = graphic_overlay.split(
             '<p class="project-card-classification">', 1
         )[1].split("</p>", 1)[0]
-        self.assertEqual(graphic_classification.count("<a "), 1)
+        self.assertEqual(graphic_classification.count("<a "), 0)
 
         self.assertIn("Web Application", web_overlay)
         self.assertNotIn("Web Development", web_overlay)
@@ -1024,7 +1024,11 @@ class ProjectBrowsingTests(BaseDataTestCase):
         web_classification = web_overlay.split(
             '<p class="project-card-classification">', 1
         )[1].split("</p>", 1)[0]
-        self.assertEqual(web_classification.count("<a "), 1)
+        self.assertEqual(web_classification.count("<a "), 0)
+        self.assertIn(
+            '<span class="project-card-type">Web Application</span>',
+            web_classification,
+        )
         self.assertNotContains(response, 'class="project-tags"')
         self.assertNotContains(
             response,
@@ -1035,6 +1039,29 @@ class ProjectBrowsingTests(BaseDataTestCase):
             web_overlay,
         )
         self.assertIn("View Project", web_overlay)
+
+    def test_work_project_card_navigation_and_plain_type_label(self):
+        response = self.client.get(reverse("works"))
+        detail_url = (
+            f'{reverse("project_detail", args=[self.alpha.slug])}?source=work'
+        )
+
+        self.assertContains(
+            response,
+            f'<a class="project-item-media" href="{detail_url}"',
+        )
+        self.assertContains(
+            response,
+            f'<h3><a href="{detail_url}">{self.alpha.title}</a></h3>',
+        )
+        self.assertContains(
+            response,
+            f'href="{detail_url}" class="view-btn"',
+        )
+        self.assertContains(
+            response,
+            f'<span class="project-card-type">{self.branding.name}</span>',
+        )
 
     def test_works_excludes_drafts(self):
         response = self.client.get(reverse("works"))
@@ -1629,12 +1656,12 @@ class NavigationAndCanonicalUrlTests(BaseDataTestCase):
         self.assertContains(response, "Thoughtful digital experiences.")
         self.assertContains(response, 'id="changing-text"')
 
-    def test_listing_uses_canonical_project_and_taxonomy_links(self):
+    def test_listing_uses_canonical_project_links_without_type_label_links(self):
         response = self.client.get(reverse("works"))
         self.assertContains(
             response, reverse("project_detail", args=[self.project.slug])
         )
-        self.assertContains(
+        self.assertNotContains(
             response,
             reverse(
                 "project_type_detail",

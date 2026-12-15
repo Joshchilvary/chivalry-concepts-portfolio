@@ -3,12 +3,14 @@
     <div class="project-grid">
         {% for project in projects %}
         <div class="project-item">
-            <img src="{{ project.cover_image.url }}" alt="{{ project.title }}" style="object-position: {{ project.cover_image_position|default:'center' }};">
+            <a class="project-item-media" href="{% url 'project_detail' project.slug %}?source=work" aria-label="View project: {{ project.title }}">
+                <img src="{{ project.cover_image.url }}" alt="{{ project.title }}" style="object-position: {{ project.cover_image_position|default:'center' }};">
+            </a>
 
             <div class="overlay">
-                <h3>{{ project.title }}</h3>
+                <h3><a href="{% url 'project_detail' project.slug %}?source=work">{{ project.title }}</a></h3>
                 <p class="project-card-classification">
-                    <a href="{% url 'project_type_detail' project.category.slug project.project_type.slug %}">{{ project.project_type.name }}</a>
+                    <span class="project-card-type">{{ project.project_type.name }}</span>
                 </p>
 
                 <a href="{% url 'project_detail' project.slug %}?source=work" class="view-btn" aria-label="View project: {{ project.title }}">View Project</a>
